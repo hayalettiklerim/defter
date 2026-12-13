@@ -221,6 +221,13 @@ class Book {
     }
     if (t === this.cur || this.count === 0) return;
     if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { this.cur = t; this.renderStatic(); return; }
+    if (this.style === 'fade') { // okuma modu: e-mürekkep gibi anında geçiş + kısa yenilenme parlaması
+      this.cur = t; this.renderStatic();
+      this.stage.classList.remove('eink'); void this.stage.offsetWidth; this.stage.classList.add('eink');
+      clearTimeout(this._einkT); this._einkT = setTimeout(() => this.stage.classList.remove('eink'), 260);
+      this.cb.onFlipEnd && this.cb.onFlipEnd('fade');
+      return;
+    }
     this.startFlip(t > this.cur ? 1 : -1, t, 'auto');
     this.run(true);
   }
@@ -432,6 +439,7 @@ class Book {
   }
   beginDrag(g, e, fromPeek) {
     const L = g.L;
+    if (this.style === 'fade') { g.type = 'swipe'; return; }
     if (!fromPeek) {
       const dir = g.dir;
       if ((dir > 0 && !this.canNext()) || (dir < 0 && !this.canPrev())) { g.type = 'none'; return; }
@@ -515,10 +523,13 @@ class Book {
       this.run(commit);
     } else if (g.type === 'select') {
       this.cb.onSelectEnd && this.cb.onSelectEnd(e);
+    } else if (g.type === 'swipe' && !cancelled) {
+      const dx = e.clientX - g.x0;
+      if (Math.abs(dx) > 40) { dx < 0 ? this.next() : this.prev(); }
     }
   }
   hover(e) {
-    if (this.zoom > 1.6) return;
+    if (this.zoom > 1.6 || this.style === 'fade') return;
     const L = this.toLocal(e), W = this.W, H = this.H;
     const F = this.flip;
     if (F && !F.peek) return;

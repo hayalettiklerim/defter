@@ -98,7 +98,8 @@ function tocFromPages(pages) {
     const t = document.createElement('template'); t.innerHTML = html;
     t.content.querySelectorAll('h1,h2,h3').forEach((h) => {
       const text = h.textContent.replace(/\s+/g, ' ').trim();
-      if (text && !h.classList.contains('p-cont')) out.push({ level: +h.tagName[1], text: text.length > 70 ? text.slice(0, 67) + '…' : text, page: p });
+      const w = h.querySelector('.w');
+      if (text && !h.classList.contains('p-cont')) out.push({ level: +h.tagName[1], text: text.length > 70 ? text.slice(0, 67) + '…' : text, page: p, g: w ? +w.dataset.g : null });
     });
   });
   return out;

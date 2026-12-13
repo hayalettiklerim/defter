@@ -20,11 +20,11 @@ const NOTE_COLORS = [
 const FONTS = { serif: 'var(--font-serif)', sans: 'var(--font-sans)', round: 'var(--font-round)', hand: "'Caveat', 'Segoe Print', cursive", hand2: "'Patrick Hand', 'Segoe Print', cursive" };
 const FONT_SCALE = { hand: 1.3, hand2: 1.08 };
 const DEFAULTS = {
-  board: false, focusBand: false, caption: false,
+  board: false, focusBand: false, caption: false, ereader: false, wpm: 150, erGray: false,
   theme: 'atolye', paper: 'plain', cover: true, coverColor: '', volume: 1, sfx: 0.6, leaves: true,
   flipStyle: 'curl', flipSpeed: 1, sound: true, layout: 'auto', view3d: false, tilt: 30, spin: 0,
   fontFamily: 'serif', fontSize: 19, lineHeight: 1.6,
-  ttsLang: 'tr', ttsEngine: 'ahenk', voiceTr: '', voiceEn: '', rate: 1, ahenkSteps: 16, follow: true,
+  ttsLang: 'tr', ttsEngine: 'ahenk', voiceTr: '', voiceEn: '', rate: 1, sentGap: 0.1, ahenkSteps: 16, follow: true,
 };
 
 /* ---------- kâğıt sesi (dosyasız, WebAudio ile üretilir) ---------- */
@@ -74,6 +74,11 @@ const App = {
       onBlankTap: (e) => {
         const open = $('#popover').classList.contains('open'); this.closePopover(); this.clearSel();
         if (open) return;
+        if (this.settings.ereader) {
+          this.userNavAt = Date.now();
+          if (e.clientX < innerWidth * 0.3) this.book.prev(); else if (e.clientX > innerWidth * 0.7) this.book.next(); else document.body.classList.toggle('er-bars');
+          return;
+        }
         if (this.settings.board) { this.userNavAt = Date.now(); if (e.clientX < innerWidth / 2) this.book.prev(); else this.book.next(); return; }
         if (this.fs) this.fs.toggleBars();
       },
@@ -93,6 +98,12 @@ const App = {
     Editor.bind();
     this.initDraw();
     this.initTools();
+    $('#btnEreader').onclick = () => this.setEreader(!this.settings.ereader);
+    $('#aaWpm').oninput = (e) => { this.settings.wpm = +e.target.value; $('#aaWpmV').textContent = this.settings.wpm + ' k/dk'; this.updateEr(); };
+    $('#aaWpm').onchange = () => this.save();
+    $('#aaGray').onchange = (e) => { this.settings.erGray = e.target.checked; this.save(); document.body.classList.toggle('er-gray', this.settings.erGray); };
+    document.body.classList.toggle('ereader', !!this.settings.ereader); document.body.classList.toggle('er-gray', !!this.settings.erGray);
+    $('#btnEreader').classList.toggle('on', !!this.settings.ereader);
     this.reader.ahenk.on(() => this.renderAhenk());
     this.renderAhenk();
     if ('speechSynthesis' in window) { Voices.load(); this.fillVoices(); speechSynthesis.onvoiceschanged = () => { Voices.load(); this.fillVoices(); }; }
@@ -108,7 +119,7 @@ const App = {
     const meta = document.querySelector('meta[name=theme-color]');
     if (meta) meta.content = getComputedStyle(document.body).getPropertyValue('--cover').trim() || '#333';
     const b = this.book;
-    b.style = s.flipStyle; b.speed = s.flipSpeed; b.tilt = s.tilt; b.spin = s.spin;
+    b.style = s.ereader ? 'fade' : s.flipStyle; b.speed = s.flipSpeed; b.tilt = s.tilt; b.spin = s.spin;
     if (b.view3d !== s.view3d || first) { b.view3d = s.view3d; }
     if (b.layoutPref !== s.layout) { if (first) b.layoutPref = s.layout; else b.setLayout(s.layout); }
     if (this.doc) b.layout(); else b.applyBookTransform();
@@ -193,6 +204,52 @@ const App = {
     window.addEventListener('beforeunload', () => this.saveProgress(true));
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveProgress(true); });
   },
+  /* ======================= okuma modu (okuma tableti) ======================= */
+  setEreader(on) {
+    const s = this.settings;
+    s.ereader = on; this.save();
+    document.body.classList.toggle('ereader', on); document.body.classList.remove('er-bars');
+    $('#btnEreader').classList.toggle('on', on);
+    $('#btnEreader span').textContent = on ? 'Okuma modundan çık' : 'Okuma modu';
+    if (on && s.board) this.setBoard(false);
+    this.book.style = on ? 'fade' : s.flipStyle;
+    if (this.doc) this.book.setCover(s.cover && !on);
+    this.applyLook(); this.book.layout(); this.updateEr();
+    if (on) this.toast('Okuma modu: sağ kenara dokun → ileri, sol kenara → geri, ortaya → menü.', 4000);
+  },
+  fmtMin(m) {
+    if (m < 1) return "1 dk'dan az";
+    m = Math.round(m);
+    return m >= 60 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : `${m} dk`;
+  },
+  async updateEr() {
+    if (!this.settings.ereader || !this.doc) return;
+    const doc = this.doc, wpm = this.settings.wpm || 150;
+    const vis = this.book.visible(); const p = vis.length ? vis[0] : 0, pLast = vis.length ? vis[vis.length - 1] : 0;
+    const ch = [...this.toc].reverse().find((t) => t.page < p) || this.toc.find((t) => t.page === p);
+    $('#erTop .er-ch').textContent = ch ? ch.text : (this.meta ? this.meta.name : '');
+    let pct, leftBook, leftCh;
+    if (doc.kind === 'flow') {
+      const g = doc.firstG(p), total = doc.total || 1;
+      pct = Math.round((doc.firstG(Math.min(pLast + 1, doc.pageCount - 1)) / total) * 100);
+      if (pLast >= doc.pageCount - 1) pct = 100;
+      leftBook = (total - g) / wpm;
+      const next = this.toc.find((t) => t.page > p);
+      leftCh = ((next ? (next.g ?? doc.firstG(next.page)) : total) - g) / wpm;
+    } else {
+      pct = Math.round(((pLast + 1) / doc.pageCount) * 100);
+      const avg = (this._avgPdfWords = this._avgPdfWords || 220);
+      leftBook = ((doc.pageCount - p) * avg) / wpm;
+      const next = this.toc.find((t) => t.page > p);
+      leftCh = (((next ? next.page : doc.pageCount) - p) * avg) / wpm;
+      doc.words(p).then((w) => { if (w.length > 20) this._avgPdfWords = Math.round(0.8 * (this._avgPdfWords || 220) + 0.2 * w.length); }).catch(() => {});
+    }
+    $('#erTop .er-pct').textContent = `%${pct}`;
+    $('#erBottom .er-pos').textContent = vis.length > 1 ? `Sayfa ${p + 1}-${pLast + 1} / ${doc.pageCount}` : `Sayfa ${p + 1} / ${doc.pageCount}`;
+    $('#erBottom .er-left').textContent = `${ch ? 'Bölümde ' + this.fmtMin(leftCh) + ' · ' : ''}Kitapta ${this.fmtMin(leftBook)} kaldı`;
+    $('#erProg i').style.width = pct + '%';
+  },
+
   /* ======================= kalemle çizim ======================= */
   initDraw() {
     const PEN = ['#1f2937', '#1d4ed8', '#c0392b', '#15803d', '#7c3aed', '#ea580c'];
@@ -280,6 +337,7 @@ const App = {
     $('#mToc').onclick = () => { $('#popMore').classList.remove('open'); this.toggleDrawer('toc', true); };
     $('#mThumbs').onclick = () => { $('#popMore').classList.remove('open'); this.toggleThumbs(); };
     $('#mPen').onclick = () => { $('#popMore').classList.remove('open'); this.toggleDraw(true); };
+    $('#mAudio').onclick = () => { $('#popMore').classList.remove('open'); AudioBook.open(); };
     $('#mBoard').onchange = (e) => this.setBoard(e.target.checked);
     $('#mFocus').onchange = (e) => { this.settings.focusBand = e.target.checked; this.save(); this.applyBoard(); };
     $('#mCap').onchange = (e) => { this.settings.caption = e.target.checked; this.save(); this.applyBoard(); };
@@ -412,7 +470,7 @@ const App = {
   },
   setCover(on) {
     this.settings.cover = on; this.save();
-    if (this.doc) this.book.setCover(on);
+    if (this.doc && !this.settings.ereader) this.book.setCover(on);
     this.syncPops(); this.syncSettingsUI();
   },
   async setPaper(p) {
@@ -425,6 +483,7 @@ const App = {
   },
   syncPops() {
     const s = this.settings;
+    $('#aaWpm').value = s.wpm; $('#aaWpmV').textContent = s.wpm + ' k/dk'; $('#aaGray').checked = !!s.erGray;
     $('#volRange').value = s.volume; $('#volVal').textContent = Math.round(s.volume * 100) + '%';
     $('#sfxRange').value = s.sound ? s.sfx : 0; $('#sfxVal').textContent = Math.round((s.sound ? s.sfx : 0) * 100) + '%';
     $('#aaSize').textContent = this.doc && this.doc.kind === 'pdf' ? Math.round(this.book.zoom * 100) + '%' : s.fontSize;
@@ -436,7 +495,7 @@ const App = {
   },
   onKey(e) {
     const tag = (e.target.tagName || '').toLowerCase();
-    if (e.key === 'Escape') { if (this.drawing) this.toggleDraw(false); Sleep.setDim(false); $('#exportModal').classList.remove('open'); this.closePopover(); this.closeModal(); this.closeDrawer(); this.clearSel(); return; }
+    if (e.key === 'Escape') { if (this.settings.ereader && this.doc) { if (document.body.classList.contains('er-bars')) document.body.classList.remove('er-bars'); else this.setEreader(false); } if (this.drawing) this.toggleDraw(false); Sleep.setDim(false); $('#exportModal').classList.remove('open'); this.closePopover(); this.closeModal(); this.closeDrawer(); this.clearSel(); return; }
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && this.doc) { e.preventDefault(); this.toggleDrawer('search', true); setTimeout(() => $('#searchInput').focus(), 50); return; }
     if (!this.doc || !$('#readerView').classList.contains('active') || $('#modal').classList.contains('open')) return;
@@ -578,7 +637,7 @@ const App = {
       this.readG = null; this.sentRange = null; this.sentSpans = [];
       $('#pageSlider').max = doc.pageCount; $('#pageTotal').textContent = doc.pageCount;
       this.applyLook();
-      this.book.setDoc(doc, meta.lastPage ? Math.min(meta.lastPage, doc.pageCount - 1) : -1, this.settings.cover);
+      this.book.setDoc(doc, meta.lastPage ? Math.min(meta.lastPage, doc.pageCount - 1) : (this.settings.ereader ? 0 : -1), this.settings.cover && !this.settings.ereader);
       sessionStorage.setItem('yaprak-open', id);
       // Türkçe okuma için Ahenk'i arka planda hazırla (ilk ▶'de beklemeyesin)
       const ah = this.reader.ahenk;
@@ -615,7 +674,7 @@ const App = {
     this.toc = tocFromPages(this.doc.pages); this._thumbsFor = null; this.renderToc();
     $('#pageSlider').max = this.doc.pageCount; $('#pageTotal').textContent = this.doc.pageCount;
     this.applyLook();
-    this.book.setDoc(this.doc, wasCover ? -1 : this.doc.pageOf(g), this.settings.cover);
+    this.book.setDoc(this.doc, wasCover ? -1 : this.doc.pageOf(g), this.settings.cover && !this.settings.ereader);
     this.meta.pageCount = this.doc.pageCount; DB.put('docs', this.meta);
   },
   saveProgress(now) {
@@ -673,6 +732,7 @@ const App = {
     this.updateLayoutBtn();
     this.saveProgress();
     this.renderTabs();
+    this.updateEr();
     if (this.thumbCtl && $('#thumbs').classList.contains('open')) this.thumbCtl.mark(vis);
     // görünen PDF sayfasında metin yoksa bilgi ver
     clearTimeout(this._nt);
@@ -770,25 +830,60 @@ const App = {
     this.lastTapG = g;
     this.openPopover(e, { g0: g, g1: g, text: w.textContent, range: false });
   },
+  // okuma sınırı: 'none' | 'page' | 'chapter' | dakika
+  async readLimit(g0, dur) {
+    const doc = this.doc;
+    if (dur === 'page') { const w = await doc.words(doc.pageOf(g0)); return { endG: w.length ? w[w.length - 1].g : null }; }
+    if (dur === 'chapter') {
+      const next = this.toc.find((t) => (t.g != null ? t.g > g0 : t.page > doc.pageOf(g0)));
+      if (!next) return { endG: null };
+      return { endG: (next.g != null ? next.g : doc.firstG(next.page)) - 1 };
+    }
+    if (+dur > 0) return { endG: null, minutes: +dur };
+    return { endG: null };
+  },
   openPopover(e, info) {
     const pop = $('#popover');
     const note = info.range ? null : this.noteAt(info.g0);
     const short = info.text.length > 60 ? info.text.slice(0, 57) + '…' : info.text;
+    const reading = this.reader.state !== 'stopped';
+    this.popDur = this.popDur || 'none';
+    const rates = [0.75, 0.9, 1, 1.15, 1.3, 1.5];
+    const gaps = [[0, 'Yok'], [0.1, 'Çok kısa'], [0.3, 'Kısa'], [0.6, 'Normal']];
+    const durs = [['none', 'Sınırsız'], ['page', 'Bu sayfa'], ['chapter', 'Bu bölüm'], ['5', '5 dk'], ['10', '10 dk'], ['15', '15 dk'], ['30', '30 dk']];
     const items = [];
-    items.push(['play', info.range ? 'Seçimi oku' : 'Buradan oku', 'i-play']);
     if (!info.range) items.push(['say', 'Bu kelimeyi seslendir', 'i-vol']);
     if (note) { items.push(['edit', 'Notu düzenle', 'i-edit']); items.push(['del', 'Notu sil', 'i-trash']); }
     else items.push(['note', info.range ? 'Seçime not ekle' : 'Not ekle', 'i-note']);
     if (info.range) items.push(['copy', 'Kopyala', 'i-copy']);
-    pop.innerHTML = `<div class="ptitle"></div>${note && note.text ? '<div class="pnote"></div>' : ''}` +
+    pop.innerHTML = `<div class="ptitle"></div>${note && note.text ? '<div class="pnote"></div>' : ''}
+      <div class="pop-play"><button data-a="play" class="pp-play"><svg class="i"><use href="#i-play"/></svg>${info.range ? 'Seçimi oku' : 'Buradan oku'}</button><button data-a="stop" class="pp-stop" ${reading ? '' : 'disabled'}><svg class="i"><use href="#i-stop"/></svg>Durdur</button></div>
+      ${info.range ? '' : `<div class="pop-lbl">Süre</div><div class="pop-chips">${durs.map(([v, t]) => `<button data-a="dur" data-v="${v}" class="${v === this.popDur ? 'on' : ''}">${t}</button>`).join('')}</div>`}
+      <div class="pop-lbl">Okuma hızı</div><div class="pop-chips">${rates.map((r) => `<button data-a="rate" data-v="${r}" class="${Math.abs(r - this.settings.rate) < 0.01 ? 'on' : ''}">${r}×</button>`).join('')}</div>
+      <div class="pop-lbl">Cümle arası bekleme</div><div class="pop-chips">${gaps.map(([v, t]) => `<button data-a="gap" data-v="${v}" class="${Math.abs(v - (this.settings.sentGap ?? 0.1)) < 0.01 ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="pop-sep"></div>` +
       items.map(([a, t, i]) => `<button data-a="${a}"><svg class="i"><use href="#${i}"/></svg>${t}</button>`).join('');
     $('.ptitle', pop).textContent = '“' + short + '”';
     if (note && note.text) $('.pnote', pop).textContent = note.text;
-    pop.onclick = (ev) => {
-      const b = ev.target.closest('button'); if (!b) return;
+    pop.onclick = async (ev) => {
+      const b = ev.target.closest('button'); if (!b || b.disabled) return;
       const a = b.dataset.a;
+      if (a === 'dur') { this.popDur = b.dataset.v; $$('[data-a=dur]', pop).forEach((x) => x.classList.toggle('on', x === b)); return; }
+      if (a === 'gap') { this.settings.sentGap = +b.dataset.v; this.save(); $$('[data-a=gap]', pop).forEach((x) => x.classList.toggle('on', x === b)); return; }
+      if (a === 'rate') {
+        this.settings.rate = +b.dataset.v; this.save(); this.syncSettingsUI();
+        $$('[data-a=rate]', pop).forEach((x) => x.classList.toggle('on', x === b));
+        if (this.reader.state === 'playing' && this.reader.engine === 'web') this.reader.start(this.reader.lastG ?? info.g0, this.reader.endG, { keepLimit: true });
+        return;
+      }
       this.closePopover();
-      if (a === 'play') { this.clearSel(); this.reader.start(info.g0, info.range ? info.g1 : null); }
+      if (a === 'play') {
+        this.clearSel();
+        const lim = info.range ? { endG: info.g1 } : await this.readLimit(info.g0, this.popDur);
+        this.reader.start(info.g0, lim.endG, { minutes: lim.minutes });
+        if (lim.minutes) this.toast(`${lim.minutes} dakika okuyacağım.`); else if (this.popDur === 'page') this.toast('Bu sayfanın sonuna kadar okuyacağım.'); else if (this.popDur === 'chapter') this.toast('Bu bölümün sonuna kadar okuyacağım.');
+      }
+      else if (a === 'stop') this.reader.stop();
       else if (a === 'say') this.reader.speakSample(info.text.replace(/[^\p{L}\p{N}'’-]/gu, ''), this.settings.ttsLang);
       else if (a === 'note') { this.clearSel(); this.openNote({ g0: info.g0, g1: info.g1, quote: info.text, color: 0, text: '' }); }
       else if (a === 'edit') this.openNote({ ...note });
@@ -799,7 +894,8 @@ const App = {
     const r = pop.getBoundingClientRect();
     let x = (e.clientX ?? innerWidth / 2) + 10, y = (e.clientY ?? innerHeight / 2) + 12;
     if (x + r.width > innerWidth - 8) x = innerWidth - r.width - 8;
-    if (y + r.height > innerHeight - 8) y = Math.max(8, (e.clientY ?? 0) - r.height - 12);
+    if (y + r.height > innerHeight - 8) y = Math.max(60, (e.clientY ?? 0) - r.height - 12);
+    if (y + r.height > innerHeight - 8) y = Math.max(60, innerHeight - r.height - 8);
     pop.style.left = Math.max(8, x) + 'px'; pop.style.top = Math.max(60, y) + 'px';
   },
   closePopover() { $('#popover').classList.remove('open'); },

@@ -183,12 +183,13 @@
     const g = +w.dataset.g; App.lastTapG = g;
     const note = App.notes.find((n) => g >= n.g0 && g <= n.g1);
     const pop = $('#popover');
-    pop.innerHTML = `<div class="ptitle"></div>${note && note.text ? '<div class="pnote"></div>' : ''}<button data-a="play"><svg class="i"><use href="#i-play"/></svg>Buradan oku</button><button data-a="say"><svg class="i"><use href="#i-vol"/></svg>Bu kelimeyi seslendir</button>`;
+    pop.innerHTML = `<div class="ptitle"></div>${note && note.text ? '<div class="pnote"></div>' : ''}<div class="pop-play"><button data-a="play" class="pp-play"><svg class="i"><use href="#i-play"/></svg>Buradan oku</button><button data-a="stop" class="pp-stop" ${reader.state !== 'stopped' ? '' : 'disabled'}><svg class="i"><use href="#i-stop"/></svg>Durdur</button></div><button data-a="say"><svg class="i"><use href="#i-vol"/></svg>Bu kelimeyi seslendir</button>`;
     $('.ptitle', pop).textContent = '“' + w.textContent + '”';
     if (note && note.text) $('.pnote', pop).textContent = '📝 ' + note.text;
     pop.onclick = (ev) => {
       const b = ev.target.closest('button'); if (!b) return; closePop();
       if (b.dataset.a === 'play') reader.start(g);
+      else if (b.dataset.a === 'stop') reader.stop();
       else reader.speakSample(w.textContent.replace(/[^\p{L}\p{N}'’-]/gu, ''), settings.ttsLang);
     };
     pop.classList.add('open');

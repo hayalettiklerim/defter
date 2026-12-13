@@ -164,9 +164,13 @@ class Reader {
     if (this._forceWeb) { this._forceWeb = false; return 'web'; }
     return this.s.ttsEngine === 'ahenk' && this.ahenk.usable && this.ahenk.state !== 'error' ? 'ahenk' : 'web';
   }
-  async start(g, endG = null) {
+  // opts.minutes: bu kadar dakika sonra cümle bitince dur
+  async start(g, endG = null, opts = {}) {
     this.stop(true);
     const sess = ++this.session;
+    clearTimeout(this._limitT); this._timeUp = false;
+    if (opts.minutes) { this._limitEnd = Date.now() + opts.minutes * 60000; this._limitT = setTimeout(() => { this._timeUp = true; }, opts.minutes * 60000); }
+    else if (!opts.keepLimit) this._limitEnd = 0;
     const doc = this.app.doc; if (!doc) return;
     this.cur = { p: doc.pageOf(g), i: null, g };
     this.endG = endG; this.lastG = g;
@@ -197,10 +201,11 @@ class Reader {
   resume() {
     if (this.state !== 'paused') return;
     if (this.engine === 'ahenk' && this.ctx && this.ctx.state === 'suspended') { this.ctx.resume(); this.setState('playing', 'Ahenk'); return; }
-    this.start(this.lastG ?? 0, this.endG);
+    this.start(this.lastG ?? 0, this.endG, { keepLimit: true });
   }
   stop(silent) {
     this.session++;
+    if (!silent) { clearTimeout(this._limitT); this._limitEnd = 0; this._timeUp = false; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     if (this.src) { try { this.src.onended = null; this.src.stop(); } catch {} this.src = null; }
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
@@ -208,7 +213,8 @@ class Reader {
     if (!silent) { this.lastG = null; this.app.clearReading(); }
     this.setState('stopped');
   }
-  finish() { this.session++; this.lastG = null; this.app.clearReading(); this.setState('stopped'); this.app.toast('Okuma bitti.'); }
+  finish(msg) { this.session++; this.lastG = null; clearTimeout(this._limitT); this._limitEnd = 0; this._timeUp = false; this.app.clearReading(); this.setState('stopped'); this.app.toast(msg || 'Okuma bitti.'); }
+  timeLeft() { return this._limitEnd ? Math.max(0, this._limitEnd - Date.now()) : 0; }
 
   async nextChunk(maxChars) {
     const doc = this.app.doc; const words = []; let chars = 0;
@@ -238,6 +244,7 @@ class Reader {
     const voice = Voices.pick(lang, lang === 'en' ? this.s.voiceEn : this.s.voiceTr);
     if (!voice) this.app.toast(lang === 'en' ? 'Bu cihazda İngilizce ses bulunamadı; varsayılan ses kullanılıyor.' : 'Bu cihazda Türkçe tarayıcı sesi yok; Ahenk motorunu seçebilirsin.', 5000);
     while (sess === this.session) {
+      if (this._timeUp) { this.finish('Seçtiğin süre doldu, okuma durdu.'); return; }
       const ch = await this.nextChunk(220);
       if (sess !== this.session) return;
       if (!ch) { this.finish(); return; }
@@ -298,6 +305,10 @@ class Reader {
       this.setState(this.state === 'paused' ? 'paused' : 'playing', 'Ahenk');
       await this.play(r, sess);
       if (sess !== this.session) return;
+      const gap = Math.max(0, Number(this.s.sentGap ?? 0.1)) * (/[.!?…]["'”’»)\]]*$/.test(ch.text) ? 1 : 0.5);
+      if (gap > 0.01) await new Promise((r2) => setTimeout(r2, gap * 1000 / clamp(this.s.rate, 0.7, 1.4)));
+      if (sess !== this.session) return;
+      if (this._timeUp) { this.finish('Seçtiğin süre doldu, okuma durdu.'); return; }
       if (!nxt) { this.finish(); return; }
       ch = nch; cur = nxt;
       this.app.markSentence(ch.words); this.hl(ch.words[0]);
@@ -316,13 +327,15 @@ class Reader {
       const tot = wts.reduce((x, y) => x + y, 0);
       const times = []; let acc = 0; for (const w of wts) { times.push(t0 + ((t1 - t0) * acc) / tot); acc += w; }
       this.app.markSentence(ch.words);
-      const start = ctx.currentTime + 0.04;
-      src.start(start);
+      // modelin cümle başı/sonu sessizliğini çalma: yalnızca konuşulan kısım (+ kısa nefes payı)
+      const off = Math.max(0, t0 - 0.03), dur = Math.min(a.length / sr, t1 + 0.07) - off;
+      const start = ctx.currentTime + 0.01;
+      src.start(start, off, dur);
       this.src = src;
       let last = -1;
       const tick = () => {
         if (sess !== this.session) return;
-        const t = ctx.currentTime - start;
+        const t = ctx.currentTime - start + off;
         let i = last < 0 ? 0 : last; while (i + 1 < times.length && times[i + 1] <= t) i++;
         if (i !== last) { last = i; this.hl(ch.words[i]); }
         this.raf = requestAnimationFrame(tick);

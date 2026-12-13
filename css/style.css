@@ -660,3 +660,60 @@ body.tahta.fs.bars-hidden .nav-arrow { opacity: .35; pointer-events: auto; }
 @media (max-width: 560px) { #btnPen { display: none; } .ed-paper.page-content.flow { padding: 26px 18px 40px; } }
 body.tahta .rb-group.navg { min-width: 360px; }
 body.tahta #btnZoomIn, body.tahta #btnZoomOut, body.tahta #zoomVal, body.tahta #btnFit, body.tahta #btn3d, body.tahta .tts-status, body.tahta #btnFirst { display: none; }
+
+/* =================== kelime penceresi: oku / durdur / süre / hız =================== */
+.popover { max-width: 330px; }
+.pop-play { display: flex; gap: 6px; padding: 2px 2px 6px; }
+.pop-play button { flex: 1; justify-content: center; font-weight: 700; border-radius: 12px !important; padding: 10px !important; }
+.pop-play .pp-play { background: var(--accent) !important; color: var(--accent-ink); }
+.pop-play .pp-stop { background: var(--panel-2) !important; border: 1px solid var(--line) !important; }
+.pop-play .pp-stop:disabled { opacity: .4; }
+.pop-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 4px 8px 3px; }
+.pop-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px 4px; }
+.popover .pop-chips button { width: auto; padding: 5px 9px; font-size: 12.5px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); gap: 0; }
+.popover .pop-chips button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.pop-sep { height: 1px; background: var(--line); margin: 4px 4px 2px; }
+
+/* =================== okuma modu (okuma tableti) =================== */
+.er-info, .er-prog { display: none; }
+body.ereader { --bg: none; background: var(--er-bg) !important; }
+body.ereader { --er-bg: #ecebe6; --paper: #f5f4ef; --ink: #161616; --ink-soft: #666; --paper-edge: #dedcd4; }
+body.ereader[data-theme="gece"] { --er-bg: #0d0d0d; --paper: #141414; --ink: #d9d6cc; --ink-soft: #8a877d; --paper-edge: #2a2a2a; }
+body.ereader .desk, body.ereader .leaves, body.ereader .board, body.ereader .tabs-layer, body.ereader .nav-arrow, body.ereader .ground, body.ereader .thick { display: none !important; }
+body.ereader .page { background-image: none !important; box-shadow: none !important; border-radius: 0 !important; }
+body.ereader .page::after { display: none; }
+body.ereader .page.is-left { border-right: 1px solid var(--paper-edge); }
+body.ereader .page-num { display: none; }
+body.ereader .stage { background: var(--paper); }
+body.ereader.er-gray .pdf-wrap canvas, body.ereader.er-gray .pdf-wrap img, body.ereader.er-gray .page-content.flow img, body.ereader.er-gray figure.chart svg { filter: grayscale(1) contrast(1.05); }
+body.ereader.er-gray .page-content.flow { color: #000; }
+body.ereader .er-info { display: flex; position: absolute; left: 0; right: 0; z-index: 7; justify-content: space-between; gap: 12px; padding: 8px 18px; font: 600 13px var(--font-sans); color: var(--ink-soft); pointer-events: none; letter-spacing: .3px; }
+body.ereader .er-info.top { top: 0; } body.ereader .er-info.bottom { bottom: 6px; }
+body.ereader .er-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.ereader .er-prog { display: block; position: absolute; left: 18px; right: 18px; bottom: 2px; height: 3px; background: var(--paper-edge); z-index: 7; border-radius: 2px; }
+body.ereader .er-prog i { display: block; height: 100%; background: var(--ink-soft); border-radius: 2px; width: 0; transition: width .3s; }
+body.ereader main { top: 0; }
+body.ereader .stage { bottom: 0 !important; }
+body.ereader .topbar, body.ereader .reader-bar { transition: transform .3s, opacity .3s; }
+body.ereader:not(.er-bars) .topbar { transform: translateY(-110%); opacity: 0; pointer-events: none; }
+body.ereader:not(.er-bars) .reader-bar { transform: translateY(110%); opacity: 0; pointer-events: none; }
+body.ereader.er-bars .er-info.top { top: 56px; }
+body.ereader.er-bars .er-info.bottom, body.ereader.er-bars .er-prog { bottom: 70px; }
+body.ereader .topbar, body.ereader .reader-bar, body.ereader .bar-pop, body.ereader .popover { --panel: rgba(250,250,247,.97); --panel-2: #efeee9; --text: #1a1a1a; --muted: #666; --line: rgba(0,0,0,.14); --accent: #222; --accent-ink: #fff; }
+body.ereader[data-theme="gece"] .topbar, body.ereader[data-theme="gece"] .reader-bar, body.ereader[data-theme="gece"] .bar-pop, body.ereader[data-theme="gece"] .popover { --panel: rgba(20,20,20,.97); --panel-2: #222; --text: #e6e3da; --muted: #999; --line: rgba(255,255,255,.14); --accent: #e6e3da; --accent-ink: #111; }
+.stage.eink .slot .page { animation: eink .26s steps(3); }
+@keyframes eink { 0% { filter: invert(1); } 40% { filter: invert(0) contrast(1.6) brightness(.85); } 100% { filter: none; } }
+@media (prefers-reduced-motion: reduce) { .stage.eink .slot .page { animation: none; } }
+
+/* =================== sesli kitap penceresi =================== */
+.ab-h { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.ab-scope { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; }
+.ab-chapters { max-height: 180px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin-top: 8px; }
+.ab-ch { display: flex; gap: 8px; align-items: center; padding: 4px 0; font-size: 14px; }
+.ab-ch span { flex: 1; } .ab-ch small { color: var(--muted); }
+.ab-ch.l2 { padding-left: 18px; } .ab-ch.l3 { padding-left: 34px; }
+.ab-prog { display: none; margin-top: 12px; }
+.ab-prog .bar { height: 8px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.ab-prog .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+#abPages input { height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); padding: 0 8px; }
+.drawer:not(.open) { box-shadow: none; }

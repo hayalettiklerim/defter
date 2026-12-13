@@ -19,6 +19,9 @@ Bilgisayarda, tablette ve telefonda çalışır. İnternet gerekmez; belgeler ve
   - Herhangi bir kelimeye dokun → **Buradan oku**. Kelimelerin üzerinden sürükleyerek seç → **Seçimi oku**.
 - **Notlar:** Kelimeye ya da seçime not ekle, düzenle, sil; 5 renk. Notlar panelinde ara, nota git, notları `.txt` olarak indir.
 - **Belgede arama** (Ctrl+F).
+- **Okuma modu (okuma tableti görünümü):** Üstteki *Okuma modu* düğmesi. Sade, e-mürekkep görünümlü sayfa; kenarlara dokununca sayfa değişir (kısa yenilenme parlamasıyla), ortaya dokununca menü açılır. Üstte bölüm adı ve yüzde, altta sayfa, **bölümde ve kitapta kalan okuma süresi**. *Aa* panelinden **okuma hızın** (kelime/dk) ve siyah-beyaz görünüm ayarlanır.
+- **"Buradan oku" penceresi:** Kelimeye dokununca *Buradan oku* ve **Durdur** düğmeleri, **süre** (Sınırsız, Bu sayfa, Bu bölüm, 5/10/15/30 dk) ve **okuma hızı** (0,75×–1,5×) seçimi.
+- **Sesli kitap / video üretici (⋯ → Sesli kitap):** Bütün defteri, seçtiğin bölümleri ya da sayfa aralığını Ahenk sesiyle seslendirir: **MP3** (bölümler dosyanın içinde işaretli), **MP3 zip** (her bölüm ayrı dosya), **WAV** ya da **video** (sayfa çevirmeli, okunan kelime sarı; MP4, tarayıcı desteklemezse WebM). Okuma hızı, cümle ve paragraf duraklamaları, ses kalitesi ve arka plan sesi (sakin müzik / yağmur) ayarlanır.
 - **Kalemle çizim:** ✏️ düğmesi (ya da `K`): kalem, fosforlu kalem, silgi; 6 renk, 3 kalınlık, geri al. Fare, parmak ya da tahta kalemiyle çizilir; sayfayla birlikte kaydedilir ve dışa aktarılır.
 - **Yapışkan sekmeler:** ⋯ → *Bu sayfaya sekme ekle*. Renkli sekmeler defterin kenarından taşar (geçilen sayfalarınki sol kenarda); tıklayınca o sayfaya gidilir. Notlar panelinden ad değiştir / sil.
 - **İçindekiler:** Başlıklardan (PDF'te yer imlerinden) kendiliğinden oluşur. Kapağın içindeki sayfada ve ⋯ → *İçindekiler* panelinde; başlığa tıklayınca o sayfaya gidilir.

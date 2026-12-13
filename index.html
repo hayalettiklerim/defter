@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#3e2817">
+<title>Yaprak — Sesli Defter Okuyucu</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e0a04a'/%3E%3Cpath d='M14 18c8-3 13-2 18 2v28c-5-4-10-5-18-2zM50 18c-8-3-13-2-18 2v28c5-4 10-5 18-2z' fill='%23fff8ea' stroke='%232a1708' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+<script>
+  // GitHub Pages gibi başlık eklenemeyen yerlerde Ahenk'in çok çekirdekli çalışması için (coi-serviceworker, MIT).
+  // Başlatıcı ile localhost'ta açıldığında ve file:// üzerinde hiçbir şey yapmaz.
+  window.coi = { quiet: true, coepCredentialless: () => false, coepDegrade: () => false };
+</script>
+<script src="coi-serviceworker.js"></script>
+</head>
+<body data-theme="atolye">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 19V5a1 1 0 0 1 1-1h3v15H5a1 1 0 0 1-1-1zM8 4h3v15H8zM13.5 5.2l2.9-.8 3.6 13.9-2.9.8z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z" fill="currentColor"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-first" viewBox="0 0 24 24"><path d="M17 5l-7 7 7 7M7 5v14"/></symbol>
+  <symbol id="i-zin" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M10.5 7.5v6M7.5 10.5h6"/></symbol>
+  <symbol id="i-zout" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 12h6M9 15h4"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-unfull" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5c3.5-1.3 6.5-1 9 1v13c-2.5-2-5.5-2.3-9-1zM21 5.5c-3.5-1.3-6.5-1-9 1v13c2.5-2 5.5-2.3 9-1z"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-go" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L9 19l-5 1 1-5z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-tab" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="5" width="5" height="14" rx="1"/><rect x="10" y="5" width="5" height="14" rx="1"/><rect x="17" y="5" width="4" height="14" rx="1"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></symbol>
+</svg>
+
+<header class="topbar">
+  <button id="btnLibrary" class="tb-btn" title="Kitaplık"><svg class="i"><use href="#i-lib"/></svg><span>Kitaplık</span></button>
+  <div class="brand"><span class="logo"><svg class="i"><use href="#i-book"/></svg></span>Yaprak <small>Sesli Defter</small></div>
+  <div id="docTitle" class="doc-title"></div>
+  <div class="tb-right">
+    <button id="btnFullTop" class="tb-btn reader-only" title="Tam ekran (F)"></button>
+    <button id="btnEditDoc" class="tb-btn reader-only flow-only" title="Bu defteri düzenle"><svg class="i"><use href="#i-edit"/></svg><span>Düzenle</span></button>
+    <button id="btnExport" class="tb-btn reader-only" title="Flipbook olarak dışa aktar"><svg class="i"><use href="#i-down"/></svg><span>Dışa aktar</span></button>
+    <button id="btnSearch" class="tb-btn reader-only" title="Belgede ara (Ctrl+F)"><svg class="i"><use href="#i-search"/></svg><span>Ara</span></button>
+    <button id="btnNotes" class="tb-btn reader-only" title="Notlar"><svg class="i"><use href="#i-note"/></svg><span>Notlar</span></button>
+    <button id="btnSettings" class="tb-btn" title="Ayarlar"><svg class="i"><use href="#i-gear"/></svg><span>Ayarlar</span></button>
+  </div>
+</header>
+
+<main>
+  <!-- KİTAPLIK -->
+  <section id="libraryView" class="view active">
+    <div class="lib-head">
+      <div>
+        <h1>Kitaplığım</h1>
+        <p>TXT, PDF, DOCX (ve resim) belgelerini ekle; defter gibi sayfa çevirerek oku, dinle, not al.</p>
+      </div>
+      <div class="lib-actions">
+        <label class="btn primary"><svg class="i"><use href="#i-plus"/></svg>Belge Ekle
+          <input type="file" id="fileInput" multiple accept=".txt,.md,.text,.pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+        </label>
+        <button id="btnWrite" class="btn"><svg class="i"><use href="#i-pen"/></svg>Kendi defterini yaz</button>
+        <button id="btnSample" class="btn">Örnek defter</button>
+        <input id="libSearch" class="search-input" type="search" placeholder="Kitaplıkta ara…">
+      </div>
+    </div>
+    <div id="dropZone" class="drop-zone">📂 Belgeleri buraya sürükleyip bırakabilirsin — hepsi bu cihazda kayıtlı kalır.</div>
+    <div id="libGrid" class="lib-grid"></div>
+    <div id="libEmpty" class="lib-empty hidden"><div class="big">📚</div><p>Henüz belge yok. <b>Belge Ekle</b> ile başla ya da <b>Örnek defter</b>i aç.</p></div>
+  </section>
+
+  <!-- DÜZENLEYİCİ -->
+  <section id="editorView" class="view">
+    <div class="ed-top">
+      <input id="edTitle" class="ed-title" placeholder="Defterin adı">
+      <button id="edClose" class="btn small">Kapat</button>
+      <button id="edSave" class="btn small">Kaydet</button>
+      <button id="edOpen" class="btn small primary">Kaydet ve oku</button>
+    </div>
+    <div id="edBar" class="ed-bar">
+      <select id="edBlock" title="Paragraf biçimi"><option value="">Biçim</option><option value="p">Paragraf</option><option value="h1">Başlık 1</option><option value="h2">Başlık 2</option><option value="h3">Başlık 3</option><option value="blockquote">Alıntı</option></select>
+      <button data-cmd="bold" title="Kalın"><b>K</b></button><button data-cmd="italic" title="İtalik"><i>İ</i></button><button data-cmd="underline" title="Altı çizili"><u>A</u></button>
+      <label class="ed-color" title="Yazı rengi">A<input id="edColor" type="color" value="#c0392b"></label>
+      <label class="ed-color mark" title="Fosforlu arka plan">🖍<input id="edMark" type="color" value="#fff176"></label>
+      <span class="sep"></span>
+      <button data-cmd="justifyLeft" title="Sola hizala">⯇</button><button data-cmd="justifyCenter" title="Ortala">≡</button><button data-cmd="justifyRight" title="Sağa hizala">⯈</button><button data-cmd="justifyFull" title="İki yana yasla">☰</button>
+      <span class="sep"></span>
+      <button data-cmd="insertUnorderedList" title="Madde işaretli liste">• Liste</button><button data-cmd="insertOrderedList" title="Numaralı liste">1. Liste</button><button data-cmd="insertHorizontalRule" title="Ayırıcı çizgi">―</button>
+      <span class="sep"></span>
+      <button id="edImgBtn" class="ins">🖼 Resim</button><button id="edTableBtn" class="ins">▦ Tablo</button><button id="edChartBtn" class="ins">📊 Grafik</button>
+      <input id="edImgFile" type="file" accept="image/*" multiple hidden>
+      <span class="sep"></span>
+      <button data-cmd="undo" title="Geri al">↶</button><button data-cmd="redo" title="Yinele">↷</button>
+    </div>
+    <div id="edImgBar" class="ed-sub">
+      <b>Resim:</b> Boyut <input id="edImgW" type="range" min="10" max="100" step="5"><span id="edImgWv">80%</span>
+      <button id="edRotL" title="Sola döndür">⟲ 90°</button><button id="edRotR" title="Sağa döndür">⟳ 90°</button>
+      Açı <input id="edImgR" type="range" min="-180" max="180" step="5"><span id="edImgRv">0°</span>
+      <button data-al="left">Sol</button><button data-al="center">Orta</button><button data-al="right">Sağ</button><button id="edImgDel" class="danger">Sil</button>
+    </div>
+    <div id="edTblBar" class="ed-sub">
+      <b>Tablo:</b> <button data-op="row+">+ Satır</button><button data-op="row-">− Satır</button><button data-op="col+">+ Sütun</button><button data-op="col-">− Sütun</button><button data-op="del" class="danger">Tabloyu sil</button>
+    </div>
+    <div class="ed-scroll"><div id="edArea" class="ed-paper page-content flow" contenteditable="true" spellcheck="true"></div></div>
+  </section>
+
+  <!-- OKUYUCU -->
+  <section id="readerView" class="view">
+    <div id="stage" class="stage">
+      <div id="camera"><div id="shift"><div id="book"></div></div></div>
+      <div id="drawBar" class="draw-bar">
+        <button data-tool="pen" class="on" title="Kalem">✏️</button><button data-tool="hl" title="Fosforlu kalem">🖍️</button><button data-tool="er" title="Silgi">🧽</button>
+        <span class="sep"></span><div class="dcolors" id="drawColors"></div><span class="sep"></span>
+        <button data-w="2" title="İnce">•</button><button data-w="4" class="on" title="Orta" style="font-size:20px">•</button><button data-w="8" title="Kalın" style="font-size:28px">•</button>
+        <span class="sep"></span><button id="drawUndo" title="Geri al">↶</button><button id="drawClear" title="Bu sayfadaki çizimleri sil">🗑</button><button id="drawDone" class="done">Bitti</button>
+      </div>
+      <button id="navPrev" class="nav-arrow prev" title="Önceki sayfa">‹</button>
+      <button id="navNext" class="nav-arrow next" title="Sonraki sayfa">›</button>
+    </div>
+    <div id="thumbs" class="thumbs"></div>
+    <div class="reader-bar">
+      <div class="rb-group navg">
+        <button id="btnFirst" class="icon-btn" title="İlk sayfa"><svg class="i"><use href="#i-first"/></svg></button>
+        <button id="btnPrev" class="icon-btn" title="Önceki"><svg class="i"><use href="#i-prev"/></svg></button>
+        <input id="pageSlider" type="range" min="1" max="1" value="1" aria-label="Sayfa">
+        <button id="btnNext" class="icon-btn" title="Sonraki"><svg class="i"><use href="#i-next"/></svg></button>
+        <div class="page-ind"><input id="pageInput" type="text" inputmode="numeric" aria-label="Sayfa numarası"><span>/ <b id="pageTotal">1</b></span></div>
+      </div>
+      <div class="rb-sep"></div>
+      <div class="rb-group">
+        <button id="btnPlay" class="icon-btn play-btn" title="Sesli oku (Boşluk)"><svg class="i"><use href="#i-play"/></svg></button>
+        <button id="btnStop" class="icon-btn" title="Durdur"><svg class="i"><use href="#i-stop"/></svg></button>
+        <div class="lang-toggle" title="Seslendirme dili"><button id="langTr" class="on">TR</button><button id="langEn">EN</button></div>
+        <button id="btnVol" class="icon-btn vol-btn" title="Ses düzeyi"><svg class="i"><use href="#i-vol"/></svg></button>
+        <button id="btnAa" class="icon-btn" title="Yazı boyutu, yazı tipi, sayfa ve kapak" style="font-weight:800;font-size:16px">Aa</button>
+        <button id="btnPen" class="icon-btn" title="Kalemle çiz (K)"><svg class="i"><use href="#i-pen"/></svg></button>
+        <button id="btnMore" class="icon-btn" title="Araçlar: sekme, içindekiler, sayfalar, tahta modu"><svg class="i"><use href="#i-more"/></svg></button>
+        <span id="ttsStatus" class="tts-status"></span>
+      </div>
+      <div class="rb-sep"></div>
+      <div class="rb-group">
+        <button id="btnZoomOut" class="icon-btn" title="Uzaklaştır (-)"><svg class="i"><use href="#i-zout"/></svg></button>
+        <span id="zoomVal" class="zoom-val">100%</span>
+        <button id="btnZoomIn" class="icon-btn" title="Yakınlaştır (+)"><svg class="i"><use href="#i-zin"/></svg></button>
+        <button id="btnFit" class="icon-btn" title="Sayfayı ekrana sığdır (0)"><svg class="i"><use href="#i-fit"/></svg></button>
+        <button id="btnLayout" class="icon-btn orient-btn" title="Yatay / dikey görünüm"></button>
+        <button id="btn3d" class="icon-btn" title="3 boyutlu görünüm"><svg class="i"><use href="#i-cube"/></svg></button>
+        <button id="btnFull" class="icon-btn" title="Tam ekran (F)"></button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ÇEKMECE -->
+<aside id="drawer" class="drawer" aria-hidden="true">
+  <div class="drawer-head"><h2 id="drawerTitle">Ayarlar</h2><button id="drawerClose" class="icon-btn" title="Kapat"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="drawer-body">
+    <!-- notlar -->
+    <div id="panelNotes" class="panel">
+      <div class="row"><input id="notesFilter" class="search-input" style="flex:1;min-width:0" type="search" placeholder="Notlarda ara…"></div>
+      <div class="row"><button id="btnExportNotes" class="btn small"><svg class="i"><use href="#i-down"/></svg>Notları indir (.txt)</button></div>
+      <div id="notesList"></div>
+      <h3 class="sub-h">Sekmeler</h3>
+      <div id="tabsList"></div>
+      <p class="hint">İpucu: Sayfada bir kelimeye dokun → <b>Not ekle</b>. Birden fazla kelime için fareyle kelimelerin üzerinden sürükle (dokunmatik ekranda kelimeye basılı tut ve kaydır).</p>
+    </div>
+    <!-- içindekiler -->
+    <div id="panelToc" class="panel"><div id="tocList"></div></div>
+    <!-- arama -->
+    <div id="panelSearch" class="panel">
+      <div class="row"><input id="searchInput" class="search-input" style="flex:1;min-width:0" type="search" placeholder="Belgede kelime ara…"><button id="btnDoSearch" class="btn small">Ara</button></div>
+      <div id="searchInfo" class="hint"></div>
+      <div id="searchList"></div>
+    </div>
+    <!-- ayarlar -->
+    <div id="panelSettings" class="panel">
+      <div class="set-sec"><h3>Tema</h3><div id="themeList" class="themes"></div></div>
+
+      <div class="set-sec"><h3>Seslendirme</h3>
+        <div class="row"><label>Dil</label><div class="seg" id="segLang"><button data-v="tr">Türkçe</button><button data-v="en">İngilizce</button></div></div>
+        <div class="row"><label>Türkçe ses motoru</label><div class="seg" id="segEngine"><button data-v="ahenk">Ahenk (yüksek kalite)</button><button data-v="web">Tarayıcı sesi</button></div></div>
+        <div class="ahenk-box" id="ahenkBox">
+          <div class="st"><span id="ahenkDot" class="dot"></span><span id="ahenkState">Ahenk henüz yüklenmedi</span></div>
+          <div class="bar"><i id="ahenkBar"></i></div>
+          <div class="row"><label>Kalite</label><select id="ahenkSteps"><option value="16">En iyi (16 adım)</option><option value="8">Hızlı (8 adım)</option><option value="4">Çok hızlı (4 adım)</option></select></div>
+          <div class="row"><button id="btnAhenkLoad" class="btn small">Ahenk'i hazırla</button><button id="btnAhenkTest" class="btn small"><svg class="i"><use href="#i-vol"/></svg>Dene</button></div>
+          <p class="hint" id="ahenkHint">Ahenk, açık kaynak Türkçe ses modelidir (Özgür Güler, CC BY 4.0). Tamamen bu cihazda çalışır.</p>
+        </div>
+        <div class="row"><label>Türkçe tarayıcı sesi</label><select id="voiceTr"></select></div>
+        <div class="row"><label>İngilizce ses</label><select id="voiceEn"></select></div>
+        <div class="row"><label>Okuma hızı</label><input id="rate" type="range" min="0.6" max="1.6" step="0.05"><span id="rateVal" class="val"></span></div>
+        <div class="row"><label>Okunan sayfayı takip et</label><label class="switch"><input id="follow" type="checkbox"><span></span></label></div>
+      </div>
+
+      <div class="set-sec"><h3>Sayfa çevirme</h3>
+        <div class="row"><label>Efekt</label><div class="seg" id="segFlip"><button data-v="curl">Kıvrılan kâğıt</button><button data-v="leaf">3B yaprak</button></div></div>
+        <div class="row"><label>Çevirme hızı</label><input id="flipSpeed" type="range" min="0.5" max="2" step="0.1"><span id="flipSpeedVal" class="val"></span></div>
+        <div class="row"><label>Kâğıt sesi</label><label class="switch"><input id="sound" type="checkbox"><span></span></label></div>
+      </div>
+
+      <div class="set-sec"><h3>Görünüm</h3>
+        <div class="row"><label>Ekran yönü / düzen</label><div class="seg" id="segLayout"><button data-v="auto">Otomatik</button><button data-v="double">Yatay (çift)</button><button data-v="single">Dikey (tek)</button></div></div>
+        <div class="row"><label>3 boyutlu görünüm</label><label class="switch"><input id="view3d" type="checkbox"><span></span></label></div>
+        <div class="row"><label>3B eğim</label><input id="tilt" type="range" min="0" max="55" step="1"><span id="tiltVal" class="val"></span></div>
+        <div class="row"><label>3B döndürme</label><input id="spin" type="range" min="-35" max="35" step="1"><span id="spinVal" class="val"></span></div>
+      </div>
+
+      <div class="set-sec"><h3>Defter</h3>
+        <div class="row"><label>Defter kapağı</label><label class="switch"><input id="coverOn" type="checkbox"><span></span></label></div>
+        <div class="row"><label>Kapak rengi</label><div class="swatches" id="setColors"></div></div>
+        <div class="row"><label>Yaprak gölgeleri (Kesim Matı teması)</label><label class="switch"><input id="leavesOn" type="checkbox"><span></span></label></div>
+      </div>
+
+      <div class="set-sec"><h3>Yazı (TXT / DOCX)</h3>
+        <div class="row"><label>Yazı tipi</label><select id="fontFamily"><option value="serif">Kitap (tırnaklı)</option><option value="sans">Modern</option><option value="round">Yuvarlak</option><option value="hand">El yazısı (Caveat)</option><option value="hand2">El yazısı 2 (Patrick Hand)</option></select></div>
+        <div class="row"><label>Yazı boyutu</label><input id="fontSize" type="range" min="14" max="30" step="1"><span id="fontSizeVal" class="val"></span></div>
+        <div class="row"><label>Sayfa çeşidi</label><select id="paperSel"><option value="plain">Çizgisiz</option><option value="lined">Çizgili</option><option value="grid">Kareli</option><option value="dots">Noktalı</option></select></div>
+        <div class="row"><label>Satır aralığı</label><input id="lineHeight" type="range" min="1.3" max="2.1" step="0.05"><span id="lineHeightVal" class="val"></span></div>
+        <p class="hint">Yazı ayarları değişince sayfalar yeniden dizilir; notların yerinde kalır.</p>
+      </div>
+
+      <div class="set-sec"><h3>Kısayollar</h3>
+        <p class="hint">F tam ekran · ← → sayfa çevir · Boşluk: oku/duraklat · + − yakınlaştır · 0 sığdır · Fare tekerleği: yakınlaştır · Orta tuş ya da yakınken sürükle: kaydır · Sayfa kenarından/köşesinden sürükle: çevir</p>
+        <p class="hint" id="storageInfo"></p>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div id="popover" class="popover" role="menu"></div>
+
+<div id="popVol" class="bar-pop">
+  <h4>Okuma sesi</h4>
+  <div class="vol-row"><svg class="i"><use href="#i-vol"/></svg><input id="volRange" type="range" min="0" max="1" step="0.05"><b id="volVal">100%</b></div>
+  <h4>Kâğıt sesi</h4>
+  <div class="vol-row"><span style="font-size:18px">📄</span><input id="sfxRange" type="range" min="0" max="1" step="0.05"><b id="sfxVal">60%</b></div>
+  <h4>Uyku zamanlayıcı <span class="sleep-left"></span></h4>
+  <div class="chips" id="sleepChips"><button data-m="0">Kapalı</button><button data-m="5">5 dk</button><button data-m="10">10 dk</button><button data-m="15">15 dk</button><button data-m="30">30 dk</button><button data-m="60">60 dk</button></div>
+  <button class="btn small" id="btnDim" style="margin-top:10px;width:100%">🌙 Ekranı karart (ses sürsün)</button>
+</div>
+
+<div id="popMore" class="bar-pop">
+  <button class="menu-item" id="mTab"><svg class="i"><use href="#i-tab"/></svg>Bu sayfaya sekme ekle</button>
+  <button class="menu-item" id="mToc"><svg class="i"><use href="#i-list"/></svg>İçindekiler</button>
+  <button class="menu-item" id="mThumbs"><svg class="i"><use href="#i-grid"/></svg>Sayfa küçük resimleri</button>
+  <button class="menu-item" id="mPen"><svg class="i"><use href="#i-pen"/></svg>Kalemle çiz</button>
+  <h4>Akıllı tahta</h4>
+  <div class="pop-row"><span>🖥️ Tahta modu</span><label class="switch"><input id="mBoard" type="checkbox"><span></span></label></div>
+  <div class="pop-row"><span>Odak çubuğu (okunan satır)</span><label class="switch"><input id="mFocus" type="checkbox"><span></span></label></div>
+  <div class="pop-row"><span>Büyük altyazı</span><label class="switch"><input id="mCap" type="checkbox"><span></span></label></div>
+</div>
+
+<div id="popAa" class="bar-pop">
+  <h4>Yazı boyutu</h4>
+  <div class="size-row"><button id="aaMinus" title="Küçült">A−</button><span id="aaSize">19</span><button id="aaPlus" title="Büyüt">A+</button></div>
+  <h4>Yazı tipi</h4>
+  <div class="chips" id="aaFont"><button data-v="serif">Kitap</button><button data-v="sans">Modern</button><button data-v="round">Yuvarlak</button><button data-v="hand" class="hand1">El yazısı</button><button data-v="hand2" class="hand2">El yazısı 2</button></div>
+  <h4>Sayfa</h4>
+  <div class="chips" id="aaPaper"><button data-v="plain">Çizgisiz</button><button data-v="lined">Çizgili</button><button data-v="grid">Kareli</button><button data-v="dots">Noktalı</button></div>
+  <h4>Kapak rengi</h4>
+  <div class="swatches" id="aaColors"></div>
+  <div class="pop-row"><span>Defter kapağı</span><label class="switch"><input id="aaCover" type="checkbox"><span></span></label></div>
+  <div class="pop-row" id="aaLeavesRow"><span>Yaprak gölgeleri</span><label class="switch"><input id="aaLeaves" type="checkbox"><span></span></label></div>
+  <div class="pop-row"><span>3 boyutlu görünüm</span><label class="switch"><input id="aa3d" type="checkbox"><span></span></label></div>
+  <p class="hint" style="margin-top:10px">Yazı boyutu, yazı tipi ve sayfa çeşidi TXT/DOCX belgelerinde geçerlidir; PDF'te yazı boyutu yakınlaştırma yapar.</p>
+</div>
+
+<div id="modal" class="modal">
+  <div class="modal-card">
+    <h3 id="noteTitle">Not ekle</h3>
+    <div id="noteQuote" class="quote"></div>
+    <textarea id="noteText" placeholder="Notunu yaz… (boş bırakırsan sadece işaretlenir)"></textarea>
+    <div class="colors" id="noteColors"></div>
+    <div class="modal-actions">
+      <button id="noteDelete" class="btn small danger"><svg class="i"><use href="#i-trash"/></svg>Sil</button>
+      <span class="spacer"></span>
+      <button id="noteCancel" class="btn small">Vazgeç</button>
+      <button id="noteSave" class="btn small primary">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<div id="exportModal" class="modal">
+  <div class="modal-card">
+    <h3>Flipbook olarak dışa aktar</h3>
+    <p class="hint">Sayfa çevirme, 3B görünüm, yakınlaştırma, tam ekran, sesli okuma ve notlar dışa aktarılan dosyada da çalışır.</p>
+    <div class="quote" id="exName"></div>
+    <div class="row"><label>Biçim</label><div class="seg" id="exFormat"><button data-v="html" class="on">HTML dosyası</button><button data-v="exe">Windows (.exe)</button><button data-v="deb">Pardus (.deb)</button></div></div>
+    <div class="row" id="exAhenkRow"><label>Ahenk Türkçe sesini ekle (+26 MB)</label><label class="switch"><input id="exAhenk" type="checkbox" checked><span></span></label></div>
+    <p class="hint" id="exHint"></p>
+    <div class="row"><label>Notlarımı, çizimlerimi ve sekmelerimi ekle</label><label class="switch"><input id="exNotes" type="checkbox" checked><span></span></label></div>
+    <div class="row" id="exPdfRow"><label>PDF sayfa kalitesi</label><select id="exQuality"><option value="low">Küçük dosya</option><option value="std" selected>Standart</option><option value="high">Yüksek (büyük dosya)</option></select></div>
+    <div class="modal-actions"><span class="spacer"></span><button id="exCancel" class="btn small">Vazgeç</button><button id="exGo" class="btn small primary"><svg class="i"><use href="#i-down"/></svg>Dışa aktar</button></div>
+  </div>
+</div>
+
+<div id="chartModal" class="modal">
+  <div class="modal-card wide">
+    <h3>Grafik ekle</h3>
+    <div class="row"><label>Grafik türü</label><select id="chType"><option value="bar">Sütun</option><option value="hbar">Yatay çubuk</option><option value="line">Çizgi</option><option value="area">Alan</option><option value="pie">Pasta</option><option value="doughnut">Halka</option></select></div>
+    <div class="row"><label>Başlık</label><input id="chTitle" type="text"></div>
+    <div class="ch-wrap"><table id="chGrid" class="ch-grid"></table></div>
+    <div class="row"><button id="chAddRow" class="btn small">+ Satır</button><button id="chDelRow" class="btn small">− Satır</button><button id="chAddSer" class="btn small">+ Seri</button><button id="chDelSer" class="btn small">− Seri</button></div>
+    <div id="chPreview" class="ch-preview"></div>
+    <div class="modal-actions"><span class="spacer"></span><button id="chCancel" class="btn small">Vazgeç</button><button id="chOk" class="btn small primary">Ekle</button></div>
+  </div>
+</div>
+
+<div id="busy" class="busy"><div class="busy-card"><div class="spinner"></div><div id="busyText">Hazırlanıyor…</div><div class="bar"><i id="busyBar"></i></div></div></div>
+<div id="toasts"></div>
+
+<script src="lib/jszip.min.js"></script>
+<script src="lib/mammoth.browser.min.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="js/db.js"></script>
+<script src="js/importers.js"></script>
+<script src="js/paginate.js"></script>
+<script src="js/docs.js"></script>
+<script src="js/book.js"></script>
+<script src="js/shared.js"></script>
+<script src="js/tts.js"></script>
+<script src="js/export-assets.js"></script>
+<script src="js/exe-stub.js"></script>
+<script src="js/export.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

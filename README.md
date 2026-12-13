@@ -1,0 +1,116 @@
+# 📖 Yaprak — Sesli Defter Okuyucu
+
+TXT, PDF ve DOCX belgelerini **defter gibi sayfa çevirerek** okuyan, **sesli okuyan** ve **not tutmanı** sağlayan uygulama.
+Bilgisayarda, tablette ve telefonda çalışır. İnternet gerekmez; belgeler ve notlar yalnızca bu cihazda saklanır.
+
+## Özellikler
+
+- **Belgeler:** TXT / MD (UTF-8 ve Türkçe Windows kodlaması), **PDF** (sayfanın birebir görüntüsü + seçilebilir metin), **DOCX** (yazı, resim, tablo ve **grafikler**), PNG/JPG.
+- **Kitaplık:** Eklenen belgeler cihazda kayıtlı kalır. Kapak, okuma yüzdesi, arama, yeniden adlandırma, silme. Kaldığın sayfadan devam eder.
+- **Sayfa çevirme:** İki efekt var:
+  - *Kıvrılan kâğıt:* Köşeden tutup sürükle; kâğıt gerçekten kıvrılır, arkası ve gölgesi görünür. Fare köşeye gelince sayfa hafifçe kalkar, tıklayınca çevrilir.
+  - *3B yaprak:* Sayfa omurga etrafında üç boyutlu döner.
+- **3 boyutlu görünüm:** Defter masaya yatırılmış gibi; kapak, sayfa kalınlığı ve gölge. Eğim ve döndürme ayarlanabilir.
+- **Yakınlaştırma:** Fare tekerleği, `+`/`−` tuşları, iki parmakla yakınlaştırma. Yakındayken sürükleyerek ya da **farenin orta tuşuyla** kaydırma.
+- **Seslendirme:**
+  - **Türkçe:** [Ahenk Cep](https://github.com/ozguradmin/ahenk-turkish-tts) — doğal, yüksek kaliteli, tamamen cihazda çalışan açık kaynak Türkçe ses modeli.
+  - **İngilizce (ve istenirse Türkçe):** Tarayıcının sesleri. En kaliteli ses otomatik seçilir (Edge'deki “Natural/Online” sesler çok iyidir).
+  - **Okunan kelime sarı**, okunan cümle açık sarı. Okuma ilerledikçe sayfa kendiliğinden çevrilir.
+  - Herhangi bir kelimeye dokun → **Buradan oku**. Kelimelerin üzerinden sürükleyerek seç → **Seçimi oku**.
+- **Notlar:** Kelimeye ya da seçime not ekle, düzenle, sil; 5 renk. Notlar panelinde ara, nota git, notları `.txt` olarak indir.
+- **Belgede arama** (Ctrl+F).
+- **Kalemle çizim:** ✏️ düğmesi (ya da `K`): kalem, fosforlu kalem, silgi; 6 renk, 3 kalınlık, geri al. Fare, parmak ya da tahta kalemiyle çizilir; sayfayla birlikte kaydedilir ve dışa aktarılır.
+- **Yapışkan sekmeler:** ⋯ → *Bu sayfaya sekme ekle*. Renkli sekmeler defterin kenarından taşar (geçilen sayfalarınki sol kenarda); tıklayınca o sayfaya gidilir. Notlar panelinden ad değiştir / sil.
+- **İçindekiler:** Başlıklardan (PDF'te yer imlerinden) kendiliğinden oluşur. Kapağın içindeki sayfada ve ⋯ → *İçindekiler* panelinde; başlığa tıklayınca o sayfaya gidilir.
+- **Sayfa küçük resimleri:** ⋯ → *Sayfa küçük resimleri*: altta bütün sayfalar; tıklayınca atlar.
+- **Uyku zamanlayıcı ve dinleme modu:** 🔊 panelinde 5–60 dakika sonra okuma kendiliğinden durur; *Ekranı karart* ile ekran kararır, ses sürer.
+- **Akıllı tahta modu:** ⋯ → *Tahta modu*: dev düğmeler, sayfanın sağına/soluna dokunarak çevirme, okunan satırı gösteren **odak çubuğu** ve okunan cümleyi büyük yazan **altyazı**. Pardus ETAP tahtalara göre ayarlıdır.
+- **Kendi defterini yaz:** Kitaplık → *Kendi defterini yaz* (var olan TXT/DOCX defterleri de *Düzenle* ile açılır). Başlık 1/2/3, kalın/italik/altı çizili, yazı rengi, fosforlu, hizalama, listeler, alıntı, ayırıcı; **resim** (boyut %10–100, 90° ve serbest açıyla döndürme, sol/orta/sağ), **tablo** (satır/sütun ekle-sil), **grafik** (sütun, çubuk, çizgi, alan, pasta, halka; veriyi tabloya yaz, önizle; grafiğe çift tıklayınca yeniden düzenlenir). *Kaydet ve oku* ile defter olarak açılır, sonra flipbook/.exe/.deb olarak dışa aktarılabilir.
+- **6 tema:** Kesim Matı (yeşil cetvelli masa + yaprak gölgeleri), Klasik Kütüphane, Gece Okuması, Okyanus, Orman, Lavanta.
+- **Gerçek defter görünümü:** Dikişli deri ön kapak (lastik bantlı), kapak içi kâğıt, açıkken kenarda kapak kartonu, kitap ayracı ve sayfa kalınlığı. **Kapak rengi** seçilebilir (8 hazır renk + istediğin renk).
+- **Sayfa çeşidi:** Çizgisiz, Çizgili (yazı çizgilere oturur, kırmızı kenar çizgisi), Kareli, Noktalı.
+- **Yazı:** 5 yazı tipi (Kitap, Modern, Yuvarlak, **El yazısı**, **El yazısı 2**); **A− / A+** ile yazı boyutu. Hepsi alttaki **Aa** düğmesinde.
+- **Ses düzeyi:** Alttaki 🔊 düğmesinden okuma sesi ve kâğıt sesi ayrı ayrı ayarlanır.
+- **Tam ekran:** ⛶ düğmesi ya da `F` tuşu. Defter tüm ekranı kaplar, çubuklar kendiliğinden gizlenir; boş bir yere dokununca ya da fareyi alta/üste götürünce geri gelir. iPhone'da çubuklar gizlenerek tam ekran olur.
+- **Yatay / dikey görünüm:** Yatay = çift sayfa açık defter, Dikey = tek sayfa. Telefon çevrilince kendiliğinden uyum sağlar; tam ekranda Android'de ekran yönü de kilitlenir.
+- **Responsive:** Bilgisayar, tablet, telefon; dikey ve yatay tutuşa göre çubuklar ve defter boyutu ayarlanır. Dokunarak kaydırma ile sayfa çevirme.
+
+## Flipbook olarak dışa aktarma
+
+Bir belgeyi **tek bir HTML dosyası** olarak dışarı alabilirsin: Kitaplık'ta kartın üstündeki ⬇ düğmesi ya da okurken üst çubuktaki **Dışa aktar**.
+
+İnen dosyada sayfa çevirme (kıvrılma / 3B yaprak), 3B görünüm, yakınlaştırma, 5 tema, kâğıt sesi, sesli okuma (sarı vurgulu, Türkçe/İngilizce) ve istersen **notların** vardır. Dosya internetsiz açılır; çift tıklaman yeter.
+
+**Biçim seçimi:**
+- **Pardus (.deb):** Pardus'ta (ETAP akıllı tahtalar dahil) çift tıkla → Paket Yükleyici → Kur. Defter uygulama menüsünde kendi simgesiyle çıkar ve tarayıcıda açılır; Ahenk sesi de içine konabilir. Yönetici şifresi istenebilir. Kaldırmak için Paket Yöneticisi'nden `yaprak-…` paketini kaldır.
+- **HTML dosyası:** Tek dosya, her tarayıcıda ve telefonda açılır. Sesli okuma cihazın sesleriyle yapılır.
+- **Windows programı (.exe):** Çift tıklayınca açılır; Yaprak kurulu olmasa da defter sayfa çevirmeli olarak açılır. İstersen **Ahenk Türkçe sesi** de içine konur (~41 MB). Program dosyaları `%LOCALAPPDATA%\YaprakFlipbook` altına çıkarıp defteri varsayılan tarayıcıda açar; kurulum yapmaz. İmzasız olduğu için ilk açılışta Windows “bilgisayarınızı korudu” diyebilir: **Ek bilgi → Yine de çalıştır**. Başlatıcının kaynak kodu: `araclar/exe/baslatici.c`.
+
+Paylaşma yolları:
+- **GitHub Pages:** Dosyanın adını `index.html` yapıp bir depoya yükle → Settings → Pages. Bağlantıyı öğrencilere ver.
+- **Okul sitesi / Google Drive / e-posta / WhatsApp:** Dosyayı olduğu gibi gönder; karşı taraf tarayıcıda açar.
+
+Dışa aktarılan dosyada seslendirme cihazın kendi sesleriyle yapılır (Ahenk modeli 17 MB olduğu için dosyaya konmaz). PDF'lerde sayfa kalitesini (küçük dosya / standart / yüksek) seçebilirsin.
+
+> Geliştirici notu: `css/style.css`, `js/book.js`, `js/tts.js` ya da `js/flipbook-runtime.js` değişirse `python3 araclar/paketle.py` çalıştır; dışa aktarılan dosyalar güncel kodu kullanır.
+
+## Çalıştırma (yerelde)
+
+Klasörü bilgisayarına indir, sonra:
+
+| Sistem | Ne yapmalı |
+|---|---|
+| **Windows** | `baslat.bat` dosyasına çift tıkla. Python varsa onu, yoksa PowerShell sunucusunu kullanır. |
+| **Pardus / Linux / macOS** | Terminalde `./baslat.sh` (ya da `python3 sunucu.py`). |
+
+Tarayıcı `http://localhost:8765/` adresinde açılır. Pencereyi kapatınca uygulama durur.
+
+> İstersen `index.html` dosyasına doğrudan çift tıklayarak da açabilirsin; **Ahenk sesi dahil her şey çalışır.** Başlatıcıyla açmak Ahenk'i birden fazla çekirdekle çalıştırdığı için daha hızlıdır.
+
+## Ahenk ses modeli (Türkçe)
+
+Ahenk Cep modeli **pakete dahildir** ve tamamen internetsiz çalışır. Model ve ses motoru, boyutu küçültmek için sıkıştırılmış ve parçalara bölünmüş olarak durur (en büyük dosya ~10 MB):
+`models/m-manifest.js`, `models/m-text.js`, `m-cond.js`, `m-step.js`, `m-decoder.js`, `lib/ort/ort-wasm.gz.js`.
+Açılışta tarayıcı bunları açar ve her parçayı parmak iziyle (sha256) doğrular. Başlatıcıyla ya da GitHub Pages'te birden fazla işlemci çekirdeği kullanılır; çift tıklamayla açılışta da çalışır.
+
+> GitHub'a yüklerken `models/` ve `lib/` klasörlerini de yükle.
+
+Ayarlar → Seslendirme bölümünde Ahenk'in durumu görünür; **Dene** düğmesiyle sesi dinleyebilirsin.
+
+Seslendirme hızı için Ayarlar'da **Kalite** seçeneği var: *En iyi (16 adım)* en doğal sestir; eski bilgisayarlarda *Hızlı (8 adım)* daha akıcı olur.
+
+## Kısayollar
+
+| Tuş | İş |
+|---|---|
+| ← → / PageUp PageDown | Sayfa çevir |
+| Boşluk | Oku / duraklat |
+| + − 0 | Yakınlaştır / uzaklaştır / sığdır |
+| Fare tekerleği | Yakınlaştır |
+| Orta tuşla sürükle | Kaydır |
+| F | Tam ekran |
+| Ctrl+F | Belgede ara |
+| Esc | Menüleri kapat |
+
+## GitHub'da yayınlamak
+
+Depoya tüm klasörü yükle ve **Settings → Pages → Branch: main / root** seç. Uygulama `https://kullaniciadi.github.io/depoadi/` adresinden açılır. `coi-serviceworker.js` sayesinde Ahenk orada da çok çekirdekli çalışır (ilk açılışta sayfa bir kez kendini yeniler).
+
+## Klasör yapısı
+
+```
+index.html            uygulama
+css/style.css         tasarım ve 5 tema
+js/                   uygulama kodu (kitaplık, sayfa motoru, seslendirme, notlar, dışa aktarma)
+araclar/paketle.py    dışa aktarma kaynaklarını yeniler
+araclar/ahenk-gom.py  Ahenk modelini ve motoru sıkıştırıp parçalara böler (models/m-*.js, lib/ort/ort-wasm.gz.js)
+ahenk/                Ahenk Cep ses motoru (ozguradmin/ahenk-turkish-tts, Apache-2.0)
+lib/                  pdf.js, mammoth.js, JSZip, onnxruntime-web (yerel kopyalar)
+models/               Ahenk model dosyaları buraya (isteğe bağlı)
+baslat.bat / .ps1 / .sh, sunucu.py   yerel başlatıcılar
+```
+
+## Lisanslar ve atıflar
+
+- **Ahenk Cep** ses modeli ve motoru: Özgür Güler — kod Apache-2.0 (`ahenk/LICENSE-Ahenk.txt`), model ağırlıkları **CC BY 4.0**. <https://github.com/ozguradmin/ahenk-turkish-tts>
+- [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0), [mammoth.js](https://github.com/mwilliamson/mammoth.js) (BSD-2), [JSZip](https://github.com/Stuk/jszip) (MIT), [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT), [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT).

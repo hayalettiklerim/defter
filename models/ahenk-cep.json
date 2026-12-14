@@ -87,7 +87,8 @@
    "f16": {
     "file": "text.f16.onnx",
     "bytes": 2422701,
-    "sha256": "5905a2f17187e2d2dac78cc783dc5c16593bcbf30d5d7faf4d79f7924c4b8b49"
+    "sha256": "5905a2f17187e2d2dac78cc783dc5c16593bcbf30d5d7faf4d79f7924c4b8b49",
+    "jsParts": 1
    },
    "int8": {
     "file": "text.int8.onnx",
@@ -104,7 +105,8 @@
    "f16": {
     "file": "cond.f16.onnx",
     "bytes": 428024,
-    "sha256": "e17adee7414bc02ed64666c75e57df458d502fab63c5b2be8bb0ac8ed87400a7"
+    "sha256": "e17adee7414bc02ed64666c75e57df458d502fab63c5b2be8bb0ac8ed87400a7",
+    "jsParts": 1
    },
    "int8": {
     "file": "cond.int8.onnx",
@@ -121,7 +123,8 @@
    "f16": {
     "file": "step.f16.onnx",
     "bytes": 8486846,
-    "sha256": "92095534931ce960ac08a101a7082b627b6ccf5541ae188e66a63dea455f5672"
+    "sha256": "92095534931ce960ac08a101a7082b627b6ccf5541ae188e66a63dea455f5672",
+    "jsParts": 3
    },
    "int8": {
     "file": "step.int8.onnx",
@@ -138,7 +141,8 @@
    "f16": {
     "file": "decoder.f16.onnx",
     "bytes": 6092374,
-    "sha256": "94dd75f2c8a1da6f7a6cb86d1974caf11f6aa73e965777192c208e9d1aa32d52"
+    "sha256": "94dd75f2c8a1da6f7a6cb86d1974caf11f6aa73e965777192c208e9d1aa32d52",
+    "jsParts": 2
    }
   }
  }

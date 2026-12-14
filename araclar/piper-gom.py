@@ -33,10 +33,11 @@ for dil, d in (('de', dedir), ('en', endir)):
     cfg = json.load(open(os.path.join(d, onnx + '.json')))
     raw = open(os.path.join(d, onnx), 'rb').read()
     # ikili (gzip) dosya: base64'e göre %25 küçük; GitHub Pages / yerel sunucudan fetch ile alınır
-    open(o('models/piper-%s.bin' % dil), 'wb').write(gzip.compress(raw, 9))
-    parts = [1]
+    gzb = gzip.compress(raw, 9); PART = 4 * 1024 * 1024
+    parts = [gzb[i:i + PART] for i in range(0, len(gzb), PART)]
+    for i, pb in enumerate(parts, 1): open(o('models/piper-%s-%d.bin' % (dil, i)), 'wb').write(pb)
     card = open(os.path.join(d, 'MODEL_CARD')).read() if os.path.exists(os.path.join(d, 'MODEL_CARD')) else ''
-    man[dil] = {'name': onnx[:-5], 'file': 'models/piper-%s.bin' % dil, 'sha256': hashlib.sha256(raw).hexdigest(), 'bytes': len(raw),
+    man[dil] = {'name': onnx[:-5], 'files': ['models/piper-%s-%d.bin' % (dil, i) for i in range(1, len(parts) + 1)], 'sha256': hashlib.sha256(raw).hexdigest(), 'bytes': len(raw),
                 'sample_rate': cfg['audio']['sample_rate'], 'inference': cfg['inference'], 'espeak': ('en-us' if onnx.startswith('en_US') and cfg['espeak']['voice'] == 'en' else cfg['espeak']['voice']),
                 'speakers': cfg.get('num_speakers', 1), 'license': (re.search(r'License:\s*(.*)', card) or [None, ''])[1].strip()}
 open(o('models/piper-manifest.js'), 'w').write('/* Otomatik: araclar/piper-gom.py */\nwindow.PIPER_MANIFEST=' + json.dumps(man, ensure_ascii=False) + ';\n')

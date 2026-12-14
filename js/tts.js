@@ -90,9 +90,15 @@ class AhenkClient {
       const M = window.AHENK_MANIFEST, models = {};
       const graphs = ['text', 'cond', 'step', 'decoder'];
       for (let i = 0; i < graphs.length; i++) {
-        const f = M.files[graphs[i]].f16.file;
-        if (!(window.AHENK_PARTS && window.AHENK_PARTS[f])) await load(`models/m-${graphs[i]}.js`);
-        models[f] = await gunzip(await b64(window.AHENK_PARTS[f]));
+        const f = M.files[graphs[i]].f16.file, n = M.files[graphs[i]].f16.jsParts || 1;
+        let str;
+        if (n === 1) { if (!(window.AHENK_PARTS && window.AHENK_PARTS[f])) await load(`models/m-${graphs[i]}.js`); str = window.AHENK_PARTS[f]; }
+        else {   // büyük dosyalar GitHub'a rahat yüklensin diye parçalı (≤ 4 MB)
+          const ps = [];
+          for (let k = 1; k <= n; k++) { if (!(window.AHENK_PARTS && window.AHENK_PARTS[`${f}#${k}`])) await load(`models/m-${graphs[i]}-${k}.js`); ps.push(window.AHENK_PARTS[`${f}#${k}`]); }
+          str = ps.join('');
+        }
+        models[f] = await gunzip(await b64(str));
         step(0.25 + 0.15 * (i + 1), `Ses modeli hazırlanıyor… (%${Math.round((0.25 + 0.15 * (i + 1)) * 100)})`);
       }
       const wasm = await gunzip(await b64(window.AHENK_WASM_GZ));
@@ -187,11 +193,13 @@ class PiperClient {
       const label = lang === 'de' ? 'Almanca' : 'İngilizce';
       if (location.protocol === 'file:') throw new Error('doğal ' + label + ' ses yalnızca Yaprak sunucudan açıldığında (GitHub Pages ya da baslat) çalışır');
       this.msg = `${label} ses yükleniyor…`; this.emit();
-      const r = await fetch(M.file);
-      if (!r.ok) throw new Error(label + ' ses dosyası bulunamadı (' + M.file + ')');
-      const total = +r.headers.get('content-length') || 0, chunks = []; let got = 0;
-      const rd = r.body.getReader();
-      for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; if (total) { this.msg = `${label} ses yükleniyor… %${Math.round(got / total * 100)}`; this.emit(); } }
+      const files = M.files || [M.file], chunks = []; let got = 0;
+      for (let k = 0; k < files.length; k++) {   // ≤ 4 MB parçalar (GitHub'a kolay yükleme)
+        const r = await fetch(files[k]);
+        if (!r.ok) throw new Error(label + ' ses dosyası bulunamadı (' + files[k] + ')');
+        const b = new Uint8Array(await r.arrayBuffer()); chunks.push(b); got += b.length;
+        this.msg = `${label} ses yükleniyor… %${Math.round((k + 1) / files.length * 100)}`; this.emit();
+      }
       const u8 = new Uint8Array(got); let off = 0; for (const c of chunks) { u8.set(c, off); off += c.length; }
       this.msg = `${label} ses açılıyor…`; this.emit();
       const model = u8[0] === 0x1f && u8[1] === 0x8b ? await _gunzip(u8) : u8.buffer;   // sunucu zaten açtıysa

@@ -13,10 +13,20 @@ gz = lambda b: base64.b64encode(gzip.compress(b, 9, mtime=0)).decode()
 man = json.load(open(os.path.join(ham, 'ahenk-cep.json'), encoding='utf-8'))
 with open(p('models', 'm-manifest.js'), 'w', encoding='utf-8') as o:
     o.write('/* Ahenk Cep (Özgür Güler, CC BY 4.0) */\nwindow.AHENK_MANIFEST=' + json.dumps(man, ensure_ascii=False) + ';\n')
+PART = 4 * 1024 * 1024   # GitHub web yüklemesi için dosya başına ≤ 4 MB
 for g in ('text', 'cond', 'step', 'decoder'):
     f = man['files'][g]['f16']['file']
-    with open(p('models', f'm-{g}.js'), 'w') as o:
-        o.write(f'(window.AHENK_PARTS=window.AHENK_PARTS||{{}})["{f}"]="' + gz(open(os.path.join(ham, f), 'rb').read()) + '";\n')
+    b = gz(open(os.path.join(ham, f), 'rb').read())
+    parts = [b[i:i + PART] for i in range(0, len(b), PART)]
+    man['files'][g]['f16']['jsParts'] = len(parts)
+    if len(parts) == 1:
+        open(p('models', f'm-{g}.js'), 'w').write(f'(window.AHENK_PARTS=window.AHENK_PARTS||{{}})["{f}"]="' + b + '";\n')
+    else:
+        for i, q in enumerate(parts, 1):
+            open(p('models', f'm-{g}-{i}.js'), 'w').write(f'(window.AHENK_PARTS=window.AHENK_PARTS||{{}})["{f}#{i}"]="' + q + '";\n')
+with open(p('models', 'm-manifest.js'), 'w', encoding='utf-8') as o:
+    o.write('/* Ahenk Cep (Özgür Güler, CC BY 4.0) */\nwindow.AHENK_MANIFEST=' + json.dumps(man, ensure_ascii=False) + ';\n')
+json.dump(man, open(p('models', 'ahenk-cep.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 with open(p('lib', 'ort', 'ort-wasm.gz.js'), 'w') as o:
     o.write('/* onnxruntime-web 1.30.0 (MIT) — gzip+base64 */\nwindow.AHENK_WASM_GZ="' + gz(open(os.path.join(ham, 'ort-wasm-simd-threaded.wasm'), 'rb').read()) + '";\n')
 if len(sys.argv) > 2:

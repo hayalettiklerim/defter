@@ -91,11 +91,13 @@ const Exporter = (() => {
       ['lib/ort/ort-wasm.gz.js', () => window.AHENK_WASM_GZ && 'window.AHENK_WASM_GZ="' + window.AHENK_WASM_GZ + '";\n'],
       ['models/m-manifest.js', () => window.AHENK_MANIFEST && 'window.AHENK_MANIFEST=' + JSON.stringify(window.AHENK_MANIFEST) + ';\n'],
     ];
+    if (!window.AHENK_MANIFEST) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'models/m-manifest.js'; sc.onload = res; sc.onerror = () => rej(new Error('models/m-manifest.js bulunamadı')); document.head.appendChild(sc); });
     for (const g of ['text', 'cond', 'step', 'decoder']) {
-      list.push([`models/m-${g}.js`, () => {
-        const M = window.AHENK_MANIFEST; const f = M && M.files[g].f16.file;
-        return f && window.AHENK_PARTS && window.AHENK_PARTS[f] && `(window.AHENK_PARTS=window.AHENK_PARTS||{})["${f}"]="${window.AHENK_PARTS[f]}";\n`;
-      }]);
+      const F = window.AHENK_MANIFEST.files[g].f16, n = F.jsParts || 1;
+      for (let k = 1; k <= n; k++) {
+        const key = n === 1 ? F.file : `${F.file}#${k}`;
+        list.push([n === 1 ? `models/m-${g}.js` : `models/m-${g}-${k}.js`, () => window.AHENK_PARTS && window.AHENK_PARTS[key] && `(window.AHENK_PARTS=window.AHENK_PARTS||{})["${key}"]="${window.AHENK_PARTS[key]}";\n`]);
+      }
     }
     const out = [];
     for (const [path, ser] of list) {

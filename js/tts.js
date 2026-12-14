@@ -397,7 +397,7 @@ class Reader {
   async speakSample(text, lang) {
     if (lang === 'tr' && this.s.ttsEngine === 'ahenk' && this.ahenk.usable) {
       try {
-        const d = await this.ahenk.say(text, { steps: Number(this.s.ahenkSteps) || 16, speed: clamp(this.s.rate, 0.7, 1.4) });
+        const d = await this.ahenk.say(text, { steps: this.ahenkStepsNow(), speed: clamp(this.s.rate, 0.7, 1.4) });
         if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         await this.ctx.resume();
         const buf = this.ctx.createBuffer(1, d.audio.length, d.sampleRate); buf.copyToChannel(d.audio, 0);

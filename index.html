@@ -58,6 +58,7 @@
   <symbol id="i-reader" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M8.5 10.5h7M8.5 14h4.5"/></symbol>
   <symbol id="i-head" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10.5 18.5h3"/></symbol>
 </svg>
 
@@ -90,6 +91,7 @@
           <input type="file" id="fileInput" multiple accept=".txt,.md,.text,.pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
         </label>
         <button id="btnWrite" class="btn"><svg class="i"><use href="#i-pen"/></svg>Kendi defterini yaz</button>
+        <button id="btnOcr" class="btn"><svg class="i"><use href="#i-camera"/></svg>Fotoğraftan metin</button>
         <button id="btnSample" class="btn">Örnek defter</button>
         <button id="btnInstall" class="btn install-btn hidden"><svg class="i"><use href="#i-phone"/></svg>Telefona yükle</button>
         <input id="libSearch" class="search-input" type="search" placeholder="Kitaplıkta ara…">
@@ -118,7 +120,7 @@
       <span class="sep"></span>
       <button data-cmd="insertUnorderedList" title="Madde işaretli liste">• Liste</button><button data-cmd="insertOrderedList" title="Numaralı liste">1. Liste</button><button data-cmd="insertHorizontalRule" title="Ayırıcı çizgi">―</button>
       <span class="sep"></span>
-      <button id="edImgBtn" class="ins">🖼 Resim</button><button id="edTableBtn" class="ins">▦ Tablo</button><button id="edChartBtn" class="ins">📊 Grafik</button>
+      <button id="edOcrBtn" class="ins" title="Kitap sayfasının fotoğrafındaki yazıyı buraya ekle">📷 Fotoğraftan metin</button><button id="edImgBtn" class="ins">🖼 Resim</button><button id="edTableBtn" class="ins">▦ Tablo</button><button id="edChartBtn" class="ins">📊 Grafik</button>
       <input id="edImgFile" type="file" accept="image/*" multiple hidden>
       <span class="sep"></span>
       <button data-cmd="undo" title="Geri al">↶</button><button data-cmd="redo" title="Yinele">↷</button>
@@ -393,6 +395,41 @@
 <script src="js/editor.js"></script>
 <script src="js/app.js"></script>
 <script src="js/yukle.js"></script>
+<script src="js/ocr.js"></script>
+<div id="ocrModal" class="modal">
+  <div class="modal-card wide ocr-card">
+    <div class="ocr-head"><h3>📷 Fotoğraftan metin</h3><button id="ocrX" class="icon-btn" title="Kapat">✕</button></div>
+    <section id="ocrStep1" class="ocr-step">
+      <p class="hint">Kitap ya da defter sayfasının fotoğrafını çek; Yaprak yazıyı okuyup deftere çevirir ve Ahenk'le sesli okur. İnternet gerekmez, fotoğraflar cihazından çıkmaz.</p>
+      <div class="ocr-pick">
+        <label class="btn primary"><svg class="i"><use href="#i-camera"/></svg>Kamerayla çek<input id="ocrCam" type="file" accept="image/*" capture="environment" hidden></label>
+        <label class="btn">🖼 Galeriden seç<input id="ocrGal" type="file" accept="image/*" multiple hidden></label>
+      </div>
+      <div id="ocrList" class="ocr-list"><div class="ocr-empty">Henüz fotoğraf yok. Birden çok sayfa ekleyebilirsin; sırayla deftere girer.</div></div>
+      <div class="ocr-tips"><b>İpucu:</b> Sayfayı düz tut, gölge düşürme, yazı ekranı doldursun. Yan çekilmiş fotoğrafı <b>⟳</b> ile çevir.</div>
+      <div class="row"><label>Dil</label><select id="ocrLang"><option value="tur">Türkçe</option><option value="tur+eng">Türkçe + İngilizce</option><option value="eng">İngilizce</option></select></div>
+      <div class="row"><label>Fotoğrafı da deftere koy</label><label class="switch"><input id="ocrKeepImg" type="checkbox"><span></span></label></div>
+      <div class="modal-actions"><span class="spacer"></span><button id="ocrGo" class="btn primary" disabled>Metne çevir</button></div>
+    </section>
+    <section id="ocrStep2" class="ocr-step">
+      <div class="ocr-prog"><div class="ocr-prog-t" id="ocrProgT">Hazırlanıyor…</div><div class="bar"><i id="ocrProgB"></i></div></div>
+      <canvas id="ocrPrev" class="ocr-prev"></canvas>
+      <div class="modal-actions"><span class="spacer"></span><button id="ocrStop" class="btn">İptal</button></div>
+    </section>
+    <section id="ocrStep3" class="ocr-step">
+      <div class="row"><label>Defterin adı</label><input id="ocrTitle" class="ocr-title"></div>
+      <p class="hint ocr-legend"><span class="ocr-low">Turuncu</span> kelimelerden emin olunamadı; yanlışsa üstüne dokunup düzeltebilirsin. Metnin tamamını düzenleyebilirsin.</p>
+      <div id="ocrOut" class="ocr-out" contenteditable="true" spellcheck="true"></div>
+      <div class="modal-actions">
+        <button id="ocrBack" class="btn">← Fotoğraflar</button>
+        <button id="ocrListen" class="btn" title="Seçili yerden ya da baştan dinle">🔊 Dinle</button>
+        <span class="spacer"></span>
+        <button id="ocrToEditor" class="btn">Düzenleyicide aç</button>
+        <button id="ocrSave" class="btn primary">Deftere kaydet ve oku</button>
+      </div>
+    </section>
+  </div>
+</div>
 <div id="installModal" class="modal" role="dialog" aria-modal="true">
   <div class="modal-card install-card">
     <div class="ins-head"><img src="ikonlar/ikon-192.png" alt="" width="56" height="56"><div><h3>Yaprak'ı telefona yükle</h3><p>Ana ekranda simgesi olur; simgeye basınca uygulama gibi tam ekran açılır, internet olmadan da çalışır.</p></div></div>

@@ -52,7 +52,7 @@ const Yukle = (() => {
       p.prompt();
       try {
         const { outcome } = await p.userChoice;
-        if (outcome === 'accepted') { show(false); window.App && App.toast && App.toast('Yaprak yükleniyor… Ana ekrandaki simgesinden açabilirsin.', 5000); }
+        if (outcome === 'accepted') { show(false); typeof App !== 'undefined' && App.toast && App.toast('Yaprak yükleniyor… Ana ekrandaki simgesinden açabilirsin.', 5000); }
       } catch {}
       return;
     }
@@ -73,7 +73,7 @@ const Yukle = (() => {
     // Yükleme düğmesi her zaman görünür (yüklenmemişse); tarayıcı tek dokunuşla yüklemeyi desteklemiyorsa adımlar gösterilir.
     show(true);
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; show(true); });
-    window.addEventListener('appinstalled', () => { prompt = null; show(false); window.App && App.toast && App.toast('Yaprak yüklendi! Ana ekrandaki simgesine basarak açabilirsin.', 6000); });
+    window.addEventListener('appinstalled', () => { prompt = null; show(false); typeof App !== 'undefined' && App.toast && App.toast('Yaprak yüklendi! Ana ekrandaki simgesine basarak açabilirsin.', 6000); });
     // GitHub Pages'te çevrimdışı önbellek + yükleme için hizmet çalışanı (coi-serviceworker) zaten kaydediliyor.
     // Başlatıcıyla (localhost, başlıklar hazır) açıldığında o kaydolmaz; yükleme için burada kaydet.
     if (webOk && 'serviceWorker' in navigator && window.crossOriginIsolated) {

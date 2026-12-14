@@ -117,12 +117,13 @@ const Editor = (() => {
   }
 
   /* ---------- aç / kaydet ---------- */
-  async function open(id) {
-    docId = id || null; dirty = false;
+  async function open(id, preset) {
+    docId = id || null; dirty = !!preset;
     area = $e('#edArea');
     let html = '<h1>Defterimin Başlığı</h1><p>Buraya yazmaya başla. Üstteki araçlarla başlık, liste, resim, tablo ve grafik ekleyebilirsin.</p>';
     let title = 'Yeni defterim';
-    if (id) { const meta = await DB.get('docs', id); const f = await DB.get('files', id); if (f && f.html != null) { html = f.html; title = meta.name; } }
+    if (preset) { html = preset.html; title = preset.title || title; }
+    else if (id) { const meta = await DB.get('docs', id); const f = await DB.get('files', id); if (f && f.html != null) { html = f.html; title = meta.name; } }
     area.innerHTML = html;
     area.querySelectorAll('figure.chart').forEach((f) => f.setAttribute('contenteditable', 'false'));
     $e('#edTitle').value = title;
@@ -132,6 +133,7 @@ const Editor = (() => {
     $e('#editorView').classList.add('active');
     document.querySelectorAll('.reader-only').forEach((b) => b.classList.add('hidden'));
     $e('#docTitle').textContent = 'Defter yazılıyor';
+    document.body.classList.remove('lib-open');
     area.focus();
   }
   function cleanHtml() {
@@ -166,6 +168,12 @@ const Editor = (() => {
     $e('#edColor').oninput = (e) => cmd('foreColor', e.target.value);
     $e('#edMark').oninput = (e) => cmd('hiliteColor', e.target.value);
     $e('#edImgBtn').onclick = () => $e('#edImgFile').click();
+    $e('#edOcrBtn').onmousedown = (e) => e.preventDefault();
+    $e('#edOcrBtn').onclick = () => {
+      const sel = getSelection();
+      savedRange = sel.rangeCount && area.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+      if (typeof OCR !== 'undefined') OCR.open({ toEditor: true });
+    };
     $e('#edImgFile').onchange = async (e) => {
       for (const f of e.target.files) {
         try { const src = await readImage(f); insertHtml(`<figure class="img"><img src="${src}" data-rot="0" style="width:80%" alt=""></figure><p><br></p>`); }
@@ -204,5 +212,11 @@ const Editor = (() => {
       if (files.length) { e.preventDefault(); files.forEach(async (f) => insertHtml(`<figure class="img"><img src="${await readImage(f)}" data-rot="0" style="width:80%" alt=""></figure><p><br></p>`)); }
     });
   }
-  return { open, bind, isOpen: () => $e('#editorView').classList.contains('active') };
+  let savedRange = null;
+  function insertAtSaved(html) {
+    area.focus();
+    if (savedRange) { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(savedRange); savedRange = null; }
+    insertHtml(html);
+  }
+  return { open, bind, insert: insertAtSaved, isOpen: () => $e('#editorView').classList.contains('active') };
 })();

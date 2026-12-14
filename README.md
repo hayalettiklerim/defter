@@ -22,6 +22,7 @@ Bilgisayarda, tablette ve telefonda çalışır. İnternet gerekmez; belgeler ve
 - **Okuma modu (okuma tableti görünümü):** Üstteki *Okuma modu* düğmesi. Sade, e-mürekkep görünümlü sayfa; kenarlara dokununca sayfa değişir (kısa yenilenme parlamasıyla), ortaya dokununca menü açılır. Üstte bölüm adı ve yüzde, altta sayfa, **bölümde ve kitapta kalan okuma süresi**. *Aa* panelinden **okuma hızın** (kelime/dk) ve siyah-beyaz görünüm ayarlanır.
 - **"Buradan oku" penceresi:** Kelimeye dokununca *Buradan oku* ve **Durdur** düğmeleri, **süre** (Sınırsız, Bu sayfa, Bu bölüm, 5/10/15/30 dk) ve **okuma hızı** (0,75×–1,5×) seçimi.
 - **Sesli kitap / video üretici (⋯ → Sesli kitap):** Bütün defteri, seçtiğin bölümleri ya da sayfa aralığını Ahenk sesiyle seslendirir: **MP3** (bölümler dosyanın içinde işaretli), **MP3 zip** (her bölüm ayrı dosya), **WAV** ya da **video** (sayfa çevirmeli, okunan kelime sarı; MP4, tarayıcı desteklemezse WebM). Okuma hızı, cümle ve paragraf duraklamaları, ses kalitesi ve arka plan sesi (sakin müzik / yağmur) ayarlanır.
+- **Fotoğraftan metin (OCR):** Kitaplıktaki *Fotoğraftan metin* düğmesi. Kitap/defter sayfasının fotoğrafını çek ya da galeriden seç (birden çok sayfa olur, sırası değiştirilebilir). Yaprak yazıyı Türkçe (ya da İngilizce) okur, paragrafları ve başlıkları kurar, satır sonundaki tirelemeleri birleştirir, yan/ters çekilmiş fotoğrafı kendisi düzeltir. Emin olunamayan kelimeler turuncu gösterilir, düzeltilebilir. *Deftere kaydet ve oku* ile Ahenk sesiyle dinlenir; düzenleyicide de *📷 Fotoğraftan metin* ile imlecin olduğu yere eklenir. Tamamen cihazda çalışır (Tesseract.js), internet gerekmez.
 - **Kalemle çizim:** ✏️ düğmesi (ya da `K`): kalem, fosforlu kalem, silgi; 6 renk, 3 kalınlık, geri al. Fare, parmak ya da tahta kalemiyle çizilir; sayfayla birlikte kaydedilir ve dışa aktarılır.
 - **Yapışkan sekmeler:** ⋯ → *Bu sayfaya sekme ekle*. Renkli sekmeler defterin kenarından taşar (geçilen sayfalarınki sol kenarda); tıklayınca o sayfaya gidilir. Notlar panelinden ad değiştir / sil.
 - **İçindekiler:** Başlıklardan (PDF'te yer imlerinden) kendiliğinden oluşur. Kapağın içindeki sayfada ve ⋯ → *İçindekiler* panelinde; başlığa tıklayınca o sayfaya gidilir.
@@ -123,7 +124,9 @@ araclar/paketle.py    dışa aktarma kaynaklarını yeniler
 araclar/ahenk-gom.py  Ahenk modelini ve motoru sıkıştırıp parçalara böler (models/m-*.js, lib/ort/ort-wasm.gz.js)
 ahenk/                Ahenk Cep ses motoru (ozguradmin/ahenk-turkish-tts, Apache-2.0)
 lib/                  pdf.js, mammoth.js, JSZip, onnxruntime-web (yerel kopyalar)
-models/               Ahenk model dosyaları buraya (isteğe bağlı)
+models/               Ahenk ses modeli ve OCR dil verisi (ocr-tur.js, ocr-eng.js)
+lib/ocr/              Tesseract.js (fotoğraftan metin)
+araclar/ocr-gom.py    OCR dosyalarını file:// ile de çalışacak biçimde paketler
 baslat.bat / .ps1 / .sh, sunucu.py   yerel başlatıcılar
 ```
 
@@ -131,3 +134,4 @@ baslat.bat / .ps1 / .sh, sunucu.py   yerel başlatıcılar
 
 - **Ahenk Cep** ses modeli ve motoru: Özgür Güler — kod Apache-2.0 (`ahenk/LICENSE-Ahenk.txt`), model ağırlıkları **CC BY 4.0**. <https://github.com/ozguradmin/ahenk-turkish-tts>
 - [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0), [mammoth.js](https://github.com/mwilliamson/mammoth.js) (BSD-2), [JSZip](https://github.com/Stuk/jszip) (MIT), [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT), [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT).
+- [Tesseract.js](https://github.com/naptha/tesseract.js) ve tesseract.js-core (Apache-2.0, `lib/ocr/LICENSE-tesseract.txt`), Tesseract `tessdata_best` Türkçe/İngilizce dil verisi (Apache-2.0).

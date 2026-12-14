@@ -22,6 +22,7 @@ Bilgisayarda, tablette ve telefonda çalışır. İnternet gerekmez; belgeler ve
 - **Okuma modu (okuma tableti görünümü):** Üstteki *Okuma modu* düğmesi. Sade, e-mürekkep görünümlü sayfa; kenarlara dokununca sayfa değişir (kısa yenilenme parlamasıyla), ortaya dokununca menü açılır. Üstte bölüm adı ve yüzde, altta sayfa, **bölümde ve kitapta kalan okuma süresi**. *Aa* panelinden **okuma hızın** (kelime/dk) ve siyah-beyaz görünüm ayarlanır.
 - **"Buradan oku" penceresi:** Kelimeye dokununca *Buradan oku* ve **Durdur** düğmeleri, **süre** (Sınırsız, Bu sayfa, Bu bölüm, 5/10/15/30 dk) ve **okuma hızı** (0,75×–1,5×) seçimi.
 - **Sesli kitap / video üretici (⋯ → Sesli kitap):** Bütün defteri, seçtiğin bölümleri ya da sayfa aralığını Ahenk sesiyle seslendirir: **MP3** (bölümler dosyanın içinde işaretli), **MP3 zip** (her bölüm ayrı dosya), **WAV** ya da **video** (sayfa çevirmeli, okunan kelime sarı; MP4, tarayıcı desteklemezse WebM). Okuma hızı, cümle ve paragraf duraklamaları, ses kalitesi ve arka plan sesi (sakin müzik / yağmur) ayarlanır.
+- **Çok dilli okuma (Türkçe + Almanca + İngilizce):** Alt çubuktaki 🌐 *Oto* düğmesi. *Otomatik* modda karışık metin parça parça algılanır: Türkçe kısımlar **Ahenk**, Almanca kısımlar **Piper – Thorsten** (Almanca erkek sesi), İngilizce kısımlar **Piper – LJ** (Amerikan İngilizcesi kadın sesi) ile okunur. "der Hund – köpek", "apple = elma", "to run: koşmak" gibi kelime listeleri de ayrılır. Defterdeki diller kendiliğinden bulunur (elle de seçilebilir). Yanlış dilde okunan yere dokunup *Bu kısmın dili* ile düzeltebilirsin; işaret kalıcıdır. Almanca/İngilizce sesler (`models/piper-de.bin`, `models/piper-en.bin`) ilk kullanımda bir kez yüklenir (her biri ~13 MB), sonra internetsiz çalışır. Bu doğal sesler Yaprak sunucudan açıldığında çalışır (GitHub Pages ya da baslat); index.html'e çift tıklanarak açıldığında Almanca/İngilizce kısımlar cihazın sesiyle okunur; istersen *Cihazın sesi*ni seçebilirsin. Sesli kitap/video dışa aktarma da çok dillidir.
 - **Fotoğraftan metin (OCR):** Kitaplıktaki *Fotoğraftan metin* düğmesi. Kitap/defter sayfasının fotoğrafını çek ya da galeriden seç (birden çok sayfa olur, sırası değiştirilebilir). Yaprak yazıyı Türkçe (ya da İngilizce) okur, paragrafları ve başlıkları kurar, satır sonundaki tirelemeleri birleştirir, yan/ters çekilmiş fotoğrafı kendisi düzeltir. Emin olunamayan kelimeler turuncu gösterilir, düzeltilebilir. *Deftere kaydet ve oku* ile Ahenk sesiyle dinlenir; düzenleyicide de *📷 Fotoğraftan metin* ile imlecin olduğu yere eklenir. Tamamen cihazda çalışır (Tesseract.js), internet gerekmez.
 - **Kalemle çizim:** ✏️ düğmesi (ya da `K`): kalem, fosforlu kalem, silgi; 6 renk, 3 kalınlık, geri al. Fare, parmak ya da tahta kalemiyle çizilir; sayfayla birlikte kaydedilir ve dışa aktarılır.
 - **Yapışkan sekmeler:** ⋯ → *Bu sayfaya sekme ekle*. Renkli sekmeler defterin kenarından taşar (geçilen sayfalarınki sol kenarda); tıklayınca o sayfaya gidilir. Notlar panelinden ad değiştir / sil.
@@ -98,6 +99,8 @@ Seslendirme hızı için Ayarlar'da **Kalite** seçeneği var: *En iyi (16 adım
 
 ## GitHub'da yayınlamak
 
+**Önce zip'i aç**, sonra klasörün **içindekileri** GitHub'a sürükle (zip dosyasının kendisini değil — GitHub web arayüzü 25 MB'tan büyük dosya ve tek seferde 100'den fazla dosya kabul etmez). Yaprak 78 dosya, en büyüğü ~13 MB. Yükleme takılırsa iki seferde yükle: önce `models` dışındaki her şey, sonra `models` klasörü.
+
 Depoya tüm klasörü yükle ve **Settings → Pages → Branch: main / root** seç. Uygulama `https://kullaniciadi.github.io/depoadi/` adresinden açılır. `coi-serviceworker.js` sayesinde Ahenk orada da çok çekirdekli çalışır (ilk açılışta sayfa bir kez kendini yeniler).
 
 ## Telefona uygulama olarak yükleme
@@ -122,10 +125,14 @@ css/style.css         tasarım ve 5 tema
 js/                   uygulama kodu (kitaplık, sayfa motoru, seslendirme, notlar, dışa aktarma)
 araclar/paketle.py    dışa aktarma kaynaklarını yeniler
 araclar/ahenk-gom.py  Ahenk modelini ve motoru sıkıştırıp parçalara böler (models/m-*.js, lib/ort/ort-wasm.gz.js)
-ahenk/                Ahenk Cep ses motoru (ozguradmin/ahenk-turkish-tts, Apache-2.0)
+ahenk/                Ahenk Cep ses motoru, tek dosyalık derlenmiş hâli (ozguradmin/ahenk-turkish-tts, Apache-2.0; kaynak: araclar/ahenk-kaynak.zip)
 lib/                  pdf.js, mammoth.js, JSZip, onnxruntime-web (yerel kopyalar)
 models/               Ahenk ses modeli ve OCR dil verisi (ocr-tur.js, ocr-eng.js)
 lib/ocr/              Tesseract.js (fotoğraftan metin)
+lib/piper/            Piper işçisi (onnxruntime-web + espeak-ng fonem çevirici, yalnızca de/en)
+js/dil-veri.js        dil algılama verisi (sık kelimeler + harf üçlüleri)
+araclar/piper-gom.py  Almanca/İngilizce sesleri paketler (models/piper-*.js)
+araclar/dil-veri.py   dil algılama verisini üretir
 araclar/ocr-gom.py    OCR dosyalarını file:// ile de çalışacak biçimde paketler
 baslat.bat / .ps1 / .sh, sunucu.py   yerel başlatıcılar
 ```
@@ -134,4 +141,6 @@ baslat.bat / .ps1 / .sh, sunucu.py   yerel başlatıcılar
 
 - **Ahenk Cep** ses modeli ve motoru: Özgür Güler — kod Apache-2.0 (`ahenk/LICENSE-Ahenk.txt`), model ağırlıkları **CC BY 4.0**. <https://github.com/ozguradmin/ahenk-turkish-tts>
 - [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0), [mammoth.js](https://github.com/mwilliamson/mammoth.js) (BSD-2), [JSZip](https://github.com/Stuk/jszip) (MIT), [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT), [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT).
+- [Piper](https://github.com/rhasspy/piper) (MIT) sesleri: Almanca **Thorsten** (Thorsten Müller, CC0), İngilizce **LJSpeech** (kamu malı); sherpa-onnx int8 dönüşümleri. Fonem çevirici [piper-phonemize](https://github.com/rhasspy/piper-phonemize) / [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0), @diffusionstudio/piper-wasm derlemesi.
+- Dil algılama verisi: [wordfreq](https://github.com/rspeer/wordfreq) (MIT, veri CC BY-SA 4.0).
 - [Tesseract.js](https://github.com/naptha/tesseract.js) ve tesseract.js-core (Apache-2.0, `lib/ocr/LICENSE-tesseract.txt`), Tesseract `tessdata_best` Türkçe/İngilizce dil verisi (Apache-2.0).

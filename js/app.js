@@ -24,7 +24,7 @@ const DEFAULTS = {
   theme: 'atolye', paper: 'plain', cover: true, coverColor: '', volume: 1, sfx: 0.6, leaves: true,
   flipStyle: 'curl', flipSpeed: 1, sound: true, layout: 'auto', view3d: false, tilt: 30, spin: 0,
   fontFamily: 'serif', fontSize: 19, lineHeight: 1.6,
-  ttsLang: 'tr', ttsEngine: 'ahenk', voiceTr: '', voiceEn: '', rate: 1, sentGap: 0.1, commaGap: 0.04, ahenkSteps: 0, follow: true,
+  ttsLang: 'auto', ttsEngine: 'ahenk', foreignVoice: 'piper', voiceTr: '', voiceEn: '', voiceDe: '', rate: 1, sentGap: 0.1, commaGap: 0.04, ahenkSteps: 0, follow: true,
 };
 
 /* ---------- kâğıt sesi (dosyasız, WebAudio ile üretilir) ---------- */
@@ -62,7 +62,8 @@ const App = {
     if ((this.settings.v || 0) < 2) this.settings.ttsEngine = 'ahenk';
     if ((this.settings.v || 0) < 3) { this.settings.theme = 'atolye'; this.settings.cover = true; }
     if ((this.settings.v || 0) < 4 && this.settings.ahenkSteps === 16) this.settings.ahenkSteps = 0;
-    this.settings.v = 4; this.save();
+    if ((this.settings.v || 0) < 5 && this.settings.ttsLang === 'tr') this.settings.ttsLang = 'auto';
+    this.settings.v = 5; this.save();
     this.reader = new Reader(this);
     this.book = new Book($('#stage'), {
       createPage: (i) => this.createPage(i),
@@ -126,7 +127,7 @@ const App = {
     if (this.doc) b.layout(); else b.applyBookTransform();
     $('#btn3d').classList.toggle('on', s.view3d);
     this.applyLook();
-    $('#langTr').classList.toggle('on', s.ttsLang === 'tr'); $('#langEn').classList.toggle('on', s.ttsLang === 'en');
+    this.updateLangBtn();
     this.updateLayoutBtn();
   },
   flowVars() {
@@ -184,8 +185,7 @@ const App = {
     $('#btn3d').onclick = () => { this.settings.view3d = !this.settings.view3d; if (this.settings.view3d && this.settings.flipStyle === 'curl' && !this._styleChosen) this.settings.flipStyle = 'leaf'; this.save(); this.applySettings(); this.syncSettingsUI(); };
     $('#btnPlay').onclick = () => this.playPause();
     $('#btnStop').onclick = () => this.reader.stop();
-    $('#langTr').onclick = () => this.setLang('tr');
-    $('#langEn').onclick = () => this.setLang('en');
+    this.setupLangPop();
     // notlar / arama
     $('#notesFilter').oninput = () => this.renderNotes();
     $('#btnExportNotes').onclick = () => this.exportNotes();
@@ -645,7 +645,11 @@ const App = {
       sessionStorage.setItem('yaprak-open', id);
       // Türkçe okuma için Ahenk'i arka planda hazırla (ilk ▶'de beklemeyesin)
       const ah = this.reader.ahenk;
-      if (this.settings.ttsLang === 'tr' && this.settings.ttsEngine === 'ahenk' && ah.state === 'idle') setTimeout(() => ah.init().catch(() => {}), 1200);
+      if (this.langMode() !== 'de' && this.langMode() !== 'en' && this.settings.ttsEngine === 'ahenk' && ah.state === 'idle') setTimeout(() => ah.init().catch(() => {}), 1200);
+      this._autoLangs = null; this.updateLangBtn(); setTimeout(() => this.scanLangs().then(() => {
+        // Almanca/İngilizce varsa ilgili sesi de arkada hazırla
+        if (this.langMode() === 'auto' && this.settings.ttsEngine === 'ahenk' && this.settings.foreignVoice !== 'web' && this._autoLangs) this._autoLangs.filter((l) => l !== 'tr').forEach((l) => setTimeout(() => this.reader.piper.voice(l).catch(() => {}), 2500));
+      }), 600);
       this.renderNotes(); this.renderToc(); this.renderTabs();
       $('#searchList').replaceChildren(); $('#searchInfo').textContent = '';
     } catch (e) {
@@ -761,7 +765,104 @@ const App = {
 
 
   /* ======================= seslendirme ======================= */
-  setLang(l) { this.settings.ttsLang = l; this.save(); this.applySettings(); this.syncSettingsUI(); if (this.reader.state !== 'stopped') { const g = this.reader.lastG; this.reader.start(g ?? 0); } },
+  setLang(l) {
+    if (this.meta) { this.meta.ttsLang = l; DB.put('docs', this.meta).catch(() => {}); }
+    this.settings.ttsLang = l; this.save(); this.updateLangBtn(); this.syncLangPop(); this.syncSettingsUI && this.syncSettingsUI();
+    if (this.reader.state !== 'stopped') { const g = this.reader.lastG; this.reader.start(g ?? 0, this.reader.endG, { keepLimit: true }); }
+  },
+  /* ======================= çok dilli okuma ======================= */
+  async reader_langOf(g) {
+    try { const rg = await this.segmentRange(g); const arr = (await this.doc.words(this.doc.pageOf(g))).filter((w) => w.g >= rg.a && w.g <= rg.b); return LangSeg.split(arr, this.langOpts())[0].lang; } catch { return 'tr'; }
+  },
+  langMode() { return (this.meta && this.meta.ttsLang) || this.settings.ttsLang || 'auto'; },
+  langOpts() {
+    const m = this.meta || {};
+    return { mode: this.langMode(), langs: m.langs || this._autoLangs || ['tr', 'de', 'en'], main: 'tr', mark: (g) => this.langMarkAt(g) };
+  },
+  langMarkAt(g) {
+    const ms = this.meta && this.meta.langMarks; if (!ms || !ms.length) return null;
+    for (let i = ms.length - 1; i >= 0; i--) if (g >= ms[i].a && g <= ms[i].b) return ms[i].l;
+    return null;
+  },
+  async setLangMark(a, b, l) {
+    if (!this.meta) return;
+    const ms = (this.meta.langMarks || []).filter((m) => m.b < a || m.a > b);
+    if (l !== 'auto') ms.push({ a, b, l });
+    this.meta.langMarks = ms; await DB.put('docs', this.meta);
+    if (this.reader.state !== 'stopped' && this.reader.lastG != null && this.reader.lastG >= a - 400) this.reader.start(this.reader.lastG, this.reader.endG, { keepLimit: true });
+  },
+  // kelimenin bulunduğu parça (cümle ya da "kelime – anlam" kısmı)
+  async segmentRange(g) {
+    const arr = await this.doc.words(this.doc.pageOf(g));
+    let i = arr.findIndex((w) => w.g === g); if (i < 0) return { a: g, b: g };
+    const end = (w) => /[.!?…;:=]["'”’»)\]]*$|^[–—=\-]+$|[–—]$/.test(w.t) || w.end;
+    let a = i, b = i;
+    while (a > 0 && !end(arr[a - 1])) a--;
+    while (b < arr.length - 1 && !end(arr[b])) b++;
+    return { a: arr[a].g, b: arr[b].g };
+  },
+  // defterde hangi diller var? (ilk sayfalara bakarak, arka planda)
+  async scanLangs() {
+    const doc = this.doc, id = this.meta && this.meta.id; if (!doc || !id) return;
+    this._autoLangs = null;
+    const cnt = { tr: 0, de: 0, en: 0 }; let n = 0;
+    for (let p = 0; p < doc.pageCount && n < 5000; p++) {
+      let ws; try { ws = await doc.words(p); } catch { break; }
+      if (!this.meta || this.meta.id !== id) return;
+      if (!ws.length) continue;
+      LangSeg.split(ws, { langs: ['tr', 'de', 'en'], main: 'tr' }).forEach((r) => { cnt[r.lang] += r.words.length; });
+      n += ws.length;
+      if (p % 4 === 3) await new Promise((r) => setTimeout(r, 0));
+    }
+    if (!n) return;
+    const found = Object.keys(cnt).filter((l) => cnt[l] >= Math.max(2, n * 0.02));
+    found.push('tr');   // Türkçe her zaman aday (notlar çoğunlukla Türkçe açıklamalı)
+    this._autoLangs = ['tr', 'de', 'en'].filter((l) => found.includes(l));
+    this.syncLangPop();
+  },
+  updateLangBtn() {
+    const l = $('#langLbl'); if (!l) return;
+    const m = this.langMode();
+    l.textContent = { auto: 'Oto', tr: 'TR', de: 'DE', en: 'EN' }[m] || 'Oto';
+    $('#btnLang').title = 'Okuma dili: ' + ({ auto: 'otomatik (karışık metin)', tr: 'Türkçe', de: 'Almanca', en: 'İngilizce' }[m]);
+  },
+  setupLangPop() {
+    const pop = $('#popLang'), btn = $('#btnLang');
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const open = !pop.classList.contains('open');
+      $$('.bar-pop').forEach((p) => p.classList.remove('open'));
+      if (open) { this.syncLangPop(); pop.classList.add('open'); const r = btn.getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.left + r.width / 2 - pop.offsetWidth / 2)) + 'px'; if (this.fs) this.fs.showBars(); }
+    };
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#popLang') && !e.target.closest('#btnLang')) pop.classList.remove('open'); });
+    $$('#langChips button').forEach((b) => { b.onclick = () => this.setLang(b.dataset.l); });
+    $$('#docLangChips button').forEach((b) => {
+      b.onclick = async () => {
+        if (!this.meta) return;
+        const cur = new Set(this.langOpts().langs);
+        if (cur.has(b.dataset.l)) { if (cur.size > 1) cur.delete(b.dataset.l); } else cur.add(b.dataset.l);
+        this.meta.langs = ['tr', 'de', 'en'].filter((l) => cur.has(l)); await DB.put('docs', this.meta); this.syncLangPop();
+      };
+    });
+    $('#docLangAuto').onclick = async () => { if (!this.meta) return; delete this.meta.langs; await DB.put('docs', this.meta); this.syncLangPop(); };
+    $$('#fvChips button').forEach((b) => { b.onclick = () => { this.settings.foreignVoice = b.dataset.v; this.save(); this.syncLangPop(); if (this.reader.state !== 'stopped') this.reader.start(this.reader.lastG ?? 0, this.reader.endG, { keepLimit: true }); }; });
+    $('#tryDe').onclick = () => this.reader.speakSample('Hallo! Ich lese deine deutschen Texte vor. Das ist sehr praktisch.', 'de');
+    $('#tryEn').onclick = () => this.reader.speakSample('Hello! I will read your English notes aloud, word by word.', 'en');
+    this.reader.piper.on(() => this.syncLangPop());
+  },
+  syncLangPop() {
+    const pop = $('#popLang'); if (!pop) return;
+    const m = this.langMode(), o = this.langOpts();
+    $$('#langChips button').forEach((b) => b.classList.toggle('on', b.dataset.l === m));
+    $$('#docLangChips button').forEach((b) => b.classList.toggle('on', o.langs.includes(b.dataset.l)));
+    $('#docLangAuto').classList.toggle('on', !(this.meta && this.meta.langs));
+    $('#docLangRow').classList.toggle('dim', m !== 'auto');
+    $$('#fvChips button').forEach((b) => b.classList.toggle('on', b.dataset.v === (this.settings.foreignVoice || 'piper')));
+    const pp = this.reader.piper, st = (l) => pp.voices[l] ? '✓ hazır' : pp.loading[l] ? (pp.msg || 'yükleniyor…') : pp.failed[l] ? '✗ açılamadı (cihaz sesi kullanılır)' : 'ilk kullanımda bir kez iner (~18 MB)';
+    $('#piperSt').innerHTML = this.settings.foreignVoice === 'web' ? 'Cihazın kendi Almanca/İngilizce sesi kullanılır.' : `<b>Deutsch</b> (Thorsten): ${st('de')}<br><b>English</b> (LJ): ${st('en')}`;
+    $('#langHint').textContent = m === 'auto' ? 'Türkçe kısımlar Ahenk, Almanca ve İngilizce kısımlar kendi sesiyle okunur. Yanlış dilde okunan yere dokunup düzeltebilirsin.' : 'Bütün defter bu dilde okunur.';
+    this.updateLangBtn();
+  },
   playPause() {
     if (!this.doc) return;
     const r = this.reader;
@@ -867,6 +968,7 @@ const App = {
       <div class="pop-lbl">Okuma hızı</div><div class="pop-chips">${rates.map((r) => `<button data-a="rate" data-v="${r}" class="${Math.abs(r - this.settings.rate) < 0.01 ? 'on' : ''}">${r}×</button>`).join('')}</div>
       <div class="pop-lbl">Cümle arası bekleme</div><div class="pop-chips">${gaps.map(([v, t]) => `<button data-a="gap" data-v="${v}" class="${Math.abs(v - (this.settings.sentGap ?? 0.1)) < 0.01 ? 'on' : ''}">${t}</button>`).join('')}</div>
       <div class="pop-lbl">Virgül sonrası bekleme</div><div class="pop-chips">${cgaps.map(([v, t]) => `<button data-a="cgap" data-v="${v}" class="${Math.abs(v - (this.settings.commaGap ?? 0.04)) < 0.01 ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="pop-lbl">${info.range ? 'Seçimin dili' : 'Bu kısmın dili'} <span class="pop-lang-now"></span></div><div class="pop-chips">${[['auto', 'Oto'], ['tr', 'Türkçe'], ['de', 'Deutsch'], ['en', 'English']].map(([v, t]) => `<button data-a="lmark" data-v="${v}" class="${(this.langMarkAt(info.g0) || 'auto') === v ? 'on' : ''}">${t}</button>`).join('')}</div>
       <div class="pop-sep"></div>` +
       items.map(([a, t, i]) => `<button data-a="${a}"><svg class="i"><use href="#${i}"/></svg>${t}</button>`).join('');
     $('.ptitle', pop).textContent = '“' + short + '”';
@@ -874,6 +976,13 @@ const App = {
     pop.onclick = async (ev) => {
       const b = ev.target.closest('button'); if (!b || b.disabled) return;
       const a = b.dataset.a;
+      if (a === 'lmark') {
+        const rg = info.range ? { a: info.g0, b: info.g1 } : await this.segmentRange(info.g0);
+        await this.setLangMark(rg.a, rg.b, b.dataset.v);
+        $$('[data-a=lmark]', pop).forEach((x) => x.classList.toggle('on', x === b));
+        this.toast(b.dataset.v === 'auto' ? 'Bu kısmın dili yeniden otomatik algılanacak.' : `Bu kısım ${({ tr: 'Türkçe', de: 'Almanca', en: 'İngilizce' })[b.dataset.v]} okunacak.`);
+        return;
+      }
       if (a === 'dur') { this.popDur = b.dataset.v; $$('[data-a=dur]', pop).forEach((x) => x.classList.toggle('on', x === b)); return; }
       if (a === 'cgap') { this.settings.commaGap = +b.dataset.v; this.save(); $$('[data-a=cgap]', pop).forEach((x) => x.classList.toggle('on', x === b)); return; }
       if (a === 'gap') { this.settings.sentGap = +b.dataset.v; this.save(); $$('[data-a=gap]', pop).forEach((x) => x.classList.toggle('on', x === b)); return; }
@@ -891,7 +1000,7 @@ const App = {
         if (lim.minutes) this.toast(`${lim.minutes} dakika okuyacağım.`); else if (this.popDur === 'page') this.toast('Bu sayfanın sonuna kadar okuyacağım.'); else if (this.popDur === 'chapter') this.toast('Bu bölümün sonuna kadar okuyacağım.');
       }
       else if (a === 'stop') this.reader.stop();
-      else if (a === 'say') this.reader.speakSample(info.text.replace(/[^\p{L}\p{N}'’-]/gu, ''), this.settings.ttsLang);
+      else if (a === 'say') this.reader.speakSample(info.text.replace(/[^\p{L}\p{N}'’-]/gu, ''), this.langMarkAt(info.g0) || (this.langMode() !== 'auto' ? this.langMode() : (await this.reader_langOf(info.g0))));
       else if (a === 'note') { this.clearSel(); this.openNote({ g0: info.g0, g1: info.g1, quote: info.text, color: 0, text: '' }); }
       else if (a === 'edit') this.openNote({ ...note });
       else if (a === 'del') { if (confirm('Bu not silinsin mi?')) this.deleteNote(note.id); }
@@ -1069,14 +1178,16 @@ const App = {
     $('#voiceEn').onchange = (e) => { this.settings.voiceEn = e.target.value; this.save(); };
     $('#ahenkSteps').onchange = (e) => { this.settings.ahenkSteps = +e.target.value; this.save(); };
     $('#btnAhenkLoad').onclick = () => this.reader.ahenk.init().catch((e) => this.toast(e.message || 'Ahenk açılamadı', 6000));
-    $('#btnAhenkTest').onclick = () => this.reader.speakSample(this.settings.ttsLang === 'en' ? 'Hello! This is how I will read your documents.' : 'Merhaba! Belgelerini bu sesle okuyacağım. Okunan kelime sarı renkle işaretlenir.', this.settings.ttsLang);
+    $('#btnAhenkTest').onclick = () => this.reader.speakSample('Merhaba! Belgelerini bu sesle okuyacağım. Okunan kelime sarı renkle işaretlenir.', 'tr');
+    $('#voiceDe').onchange = (e) => { this.settings.voiceDe = e.target.value; this.save(); };
+    $$('#segFv button').forEach((b) => { b.onclick = () => { this.settings.foreignVoice = b.dataset.v; this.save(); this.syncSettingsUI(); this.syncLangPop(); }; });
     this.syncSettingsUI();
   },
   syncSettingsUI() {
     const s = this.settings;
     $$('.theme-card').forEach((b) => b.classList.toggle('on', b.dataset.v === s.theme));
     const segOn = (id, v) => $$(`#${id} button`).forEach((b) => b.classList.toggle('on', b.dataset.v === v));
-    segOn('segLang', s.ttsLang); segOn('segEngine', s.ttsEngine); segOn('segFlip', s.flipStyle); segOn('segLayout', s.layout);
+    segOn('segLang', s.ttsLang); segOn('segFv', s.foreignVoice || 'piper'); segOn('segEngine', s.ttsEngine); segOn('segFlip', s.flipStyle); segOn('segLayout', s.layout);
     const setR = (id, v, f) => { $('#' + id).value = v; $('#' + id + 'Val').textContent = f(+v); };
     setR('rate', s.rate, (v) => v.toFixed(2) + '×'); setR('flipSpeed', s.flipSpeed, (v) => v.toFixed(1) + '×');
     setR('tilt', s.tilt, (v) => v + '°'); setR('spin', s.spin, (v) => v + '°');
@@ -1095,6 +1206,7 @@ const App = {
     };
     fill($('#voiceTr'), 'tr', this.settings.voiceTr);
     fill($('#voiceEn'), 'en', this.settings.voiceEn);
+    fill($('#voiceDe'), 'de', this.settings.voiceDe);
   },
   renderAhenk() {
     const a = this.reader.ahenk;
@@ -1106,7 +1218,7 @@ const App = {
     $('#btnAhenkLoad').classList.toggle('hidden', a.state === 'ready');
     $('#ahenkHint').innerHTML = 'Ahenk Cep, açık kaynak Türkçe ses modelidir (Özgür Güler · CC BY 4.0). Model uygulamanın içinde; tamamen bu cihazda, internetsiz çalışır. İlk okumada birkaç saniye hazırlanır.';
     const st = $('#ttsStatus');
-    if (st && a.state === 'loading' && this.settings.ttsLang === 'tr') st.textContent = a.msg;
+    if (st && a.state === 'loading' && this.langMode() !== 'de' && this.langMode() !== 'en') st.textContent = a.msg;
   },
 };
 

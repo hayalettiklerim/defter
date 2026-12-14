@@ -58,6 +58,7 @@
   <symbol id="i-reader" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M8.5 10.5h7M8.5 14h4.5"/></symbol>
   <symbol id="i-head" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10.5 18.5h3"/></symbol>
 </svg>
@@ -166,7 +167,7 @@
       <div class="rb-group">
         <button id="btnPlay" class="icon-btn play-btn" title="Sesli oku (Boşluk)"><svg class="i"><use href="#i-play"/></svg></button>
         <button id="btnStop" class="icon-btn" title="Durdur"><svg class="i"><use href="#i-stop"/></svg></button>
-        <div class="lang-toggle" title="Seslendirme dili"><button id="langTr" class="on">TR</button><button id="langEn">EN</button></div>
+        <button id="btnLang" class="icon-btn lang-btn" title="Okuma dili"><svg class="i"><use href="#i-globe"/></svg><span id="langLbl">Oto</span></button>
         <button id="btnVol" class="icon-btn vol-btn" title="Ses düzeyi"><svg class="i"><use href="#i-vol"/></svg></button>
         <button id="btnAa" class="icon-btn" title="Yazı boyutu, yazı tipi, sayfa ve kapak" style="font-weight:800;font-size:16px">Aa</button>
         <button id="btnPen" class="icon-btn" title="Kalemle çiz (K)"><svg class="i"><use href="#i-pen"/></svg></button>
@@ -213,7 +214,8 @@
       <div class="set-sec"><h3>Tema</h3><div id="themeList" class="themes"></div></div>
 
       <div class="set-sec"><h3>Seslendirme</h3>
-        <div class="row"><label>Dil</label><div class="seg" id="segLang"><button data-v="tr">Türkçe</button><button data-v="en">İngilizce</button></div></div>
+        <div class="row"><label>Okuma dili</label><div class="seg" id="segLang"><button data-v="auto">Otomatik</button><button data-v="tr">TR</button><button data-v="de">DE</button><button data-v="en">EN</button></div></div>
+        <p class="hint">Otomatik: Türkçe–Almanca–İngilizce karışık metinde her kısım kendi dilinde okunur.</p>
         <div class="row"><label>Türkçe ses motoru</label><div class="seg" id="segEngine"><button data-v="ahenk">Ahenk (yüksek kalite)</button><button data-v="web">Tarayıcı sesi</button></div></div>
         <div class="ahenk-box" id="ahenkBox">
           <div class="st"><span id="ahenkDot" class="dot"></span><span id="ahenkState">Ahenk henüz yüklenmedi</span></div>
@@ -223,7 +225,9 @@
           <p class="hint" id="ahenkHint">Ahenk, açık kaynak Türkçe ses modelidir (Özgür Güler, CC BY 4.0). Tamamen bu cihazda çalışır.</p>
         </div>
         <div class="row"><label>Türkçe tarayıcı sesi</label><select id="voiceTr"></select></div>
-        <div class="row"><label>İngilizce ses</label><select id="voiceEn"></select></div>
+        <div class="row"><label>Almanca / İngilizce ses</label><div class="seg" id="segFv"><button data-v="piper">Yaprak sesi (doğal)</button><button data-v="web">Cihazın sesi</button></div></div>
+        <div class="row"><label>Almanca cihaz sesi</label><select id="voiceDe"></select></div>
+        <div class="row"><label>İngilizce cihaz sesi</label><select id="voiceEn"></select></div>
         <div class="row"><label>Okuma hızı</label><input id="rate" type="range" min="0.6" max="1.6" step="0.05"><span id="rateVal" class="val"></span></div>
         <div class="row"><label>Okunan sayfayı takip et</label><label class="switch"><input id="follow" type="checkbox"><span></span></label></div>
       </div>
@@ -273,6 +277,18 @@
   <h4>Uyku zamanlayıcı <span class="sleep-left"></span></h4>
   <div class="chips" id="sleepChips"><button data-m="0">Kapalı</button><button data-m="5">5 dk</button><button data-m="10">10 dk</button><button data-m="15">15 dk</button><button data-m="30">30 dk</button><button data-m="60">60 dk</button></div>
   <button class="btn small" id="btnDim" style="margin-top:10px;width:100%">🌙 Ekranı karart (ses sürsün)</button>
+</div>
+
+<div id="popLang" class="bar-pop">
+  <h4>Okuma dili</h4>
+  <div class="chips" id="langChips"><button data-l="auto">🌐 Otomatik (karışık)</button><button data-l="tr">Türkçe</button><button data-l="de">Deutsch</button><button data-l="en">English</button></div>
+  <p class="hint" id="langHint"></p>
+  <div id="docLangRow"><h4>Bu defterdeki diller</h4>
+  <div class="chips" id="docLangChips"><button data-l="tr">Türkçe</button><button data-l="de">Deutsch</button><button data-l="en">English</button><button id="docLangAuto" class="ghost">Kendisi bulsun</button></div></div>
+  <h4>Almanca / İngilizce ses</h4>
+  <div class="chips" id="fvChips"><button data-v="piper">Yaprak sesi (doğal)</button><button data-v="web">Cihazın sesi</button></div>
+  <div class="pv-st" id="piperSt"></div>
+  <div class="chips"><button id="tryDe">🔊 Deutsch dinle</button><button id="tryEn">🔊 English dinle</button></div>
 </div>
 
 <div id="popMore" class="bar-pop">
@@ -384,6 +400,7 @@
 <script src="js/docs.js"></script>
 <script src="js/book.js"></script>
 <script src="js/shared.js"></script>
+<script src="js/dil-veri.js"></script>
 <script src="js/tts.js"></script>
 <script src="js/export-assets.js"></script>
 <script src="js/exe-stub.js"></script>

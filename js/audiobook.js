@@ -216,10 +216,40 @@ const AudioBook = (() => {
   }
 
   /* ---------- seslendirme ---------- */
+  // çok dilli: her parçayı dil kısımlarına ayır (Türkçe → Ahenk, Almanca/İngilizce → Piper)
+  function langParts(parts) {
+    const out = [], R = App.reader;
+    let prev = null;
+    for (const p of parts) {
+      const runs = LangSeg.split(p.words, { ...R.langOpts(), prev });
+      if (runs.length) prev = runs[runs.length - 1].lang;
+      runs.forEach((r, k) => {
+        const last = k === runs.length - 1;
+        out.push({ words: r.words, text: LangSeg.speakText(r.words), lang: r.lang, para: last && p.para, head: last && p.head, comma: last ? p.comma : false, inner: !last });
+      });
+    }
+    return out;
+  }
+  // 22 050 Hz → 48 000 Hz (Piper sesleri)
+  function resample(a, from) {
+    if (from === SR) return a;
+    const k = from / SR, n = Math.floor(a.length / k), o = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = i * k, j = x | 0, f = x - j; const y0 = a[j - 1] ?? a[j], y1 = a[j], y2 = a[j + 1] ?? y1, y3 = a[j + 2] ?? y2; o[i] = y1 + 0.5 * f * (y2 - y0 + f * (2 * y0 - 5 * y1 + 4 * y2 - y3 + f * (3 * (y1 - y2) + y3 - y0))); }
+    return o;
+  }
   async function synthesize(chs, opts, onProg) {
-    const ah = App.reader.ahenk;
-    if (ah.state !== 'ready') { onProg(0, 'Ahenk ses modeli hazırlanıyor…'); await ah.init(); }
-    const all = []; for (const ch of chs) ch.parts = chunks(await wordsIn(ch.g0, ch.g1)), all.push(...ch.parts);
+    const ah = App.reader.ahenk, pp = App.reader.piper;
+    const all = []; for (const ch of chs) ch.parts = langParts(chunks(await wordsIn(ch.g0, ch.g1))), all.push(...ch.parts);
+    const need = new Set(all.map((p) => p.lang));
+    const usePiper = App.settings.foreignVoice !== 'web' && pp.usable;
+    if (need.has('tr') && ah.state !== 'ready') { onProg(0, 'Ahenk ses modeli hazırlanıyor…'); await ah.init(); }
+    for (const l of ['de', 'en']) {
+      if (!need.has(l)) continue;
+      if (!usePiper) { App.toast(`${l === 'de' ? 'Almanca' : 'İngilizce'} kısımlar için "Yaprak sesi" kapalı; dosyaya cihaz sesi kaydedilemediğinden bu kısımlar Ahenk ile okunacak.`, 7000); continue; }
+      onProg(0, `${l === 'de' ? 'Almanca' : 'İngilizce'} ses hazırlanıyor…`);
+      try { await pp.voice(l); } catch (e) { App.toast(`${l === 'de' ? 'Almanca' : 'İngilizce'} ses açılamadı: ${e.message}`, 6000); }
+    }
+    if (!need.has('tr') && ah.state !== 'ready' && all.some((p) => p.lang !== 'tr' && !(usePiper && pp.ready(p.lang)))) await ah.init();
     const total = all.reduce((n, c) => n + c.text.length, 0) || 1;
     let done = 0; const t0 = performance.now();
     const music = makeMusic(opts.music);
@@ -245,8 +275,10 @@ const AudioBook = (() => {
       if (ci === 0) silence(0.6);
       for (const part of ch.parts) {
         if (cancelled) throw new Error('İptal edildi');
-        const d = await ah.say(part.text, { steps: opts.steps, speed: opts.speed });
-        const a = d.audio;
+        let d;
+        if (part.lang !== 'tr' && usePiper && pp.ready(part.lang)) d = await pp.say(part.text, { lang: part.lang, speed: opts.speed });
+        else d = await ah.say(part.text, { steps: opts.steps, speed: opts.speed });
+        const a = resample(d.audio, d.sampleRate || SR);
         // kelime zamanları (yaklaşık, sesin dolu kısmına orantılı)
         let s0 = 0, s1 = a.length - 1; while (s0 < a.length && Math.abs(a[s0]) < 0.015) s0++; while (s1 > s0 && Math.abs(a[s1]) < 0.015) s1--;
         const c0 = Math.max(0, s0 - Math.round(0.03 * SR)), c1 = Math.min(a.length, s1 + Math.round(0.07 * SR));
@@ -255,7 +287,7 @@ const AudioBook = (() => {
         const tot = wts.reduce((x, y) => x + y, 0); let acc = 0;
         part.words.forEach((w, i) => { out.timeline.push({ g: w.g, t: t0w + ((t1w - t0w) * acc) / tot, s0: part.words[0].g, s1: part.words[part.words.length - 1].g }); acc += wts[i]; });
         push(a.subarray(c0, c1));
-        silence(part.head ? opts.paraPause * 1.4 : part.para ? opts.paraPause : part.comma ? opts.commaPause : opts.sentPause);
+        silence(part.head ? opts.paraPause * 1.4 : part.para ? opts.paraPause : part.inner ? (/[.!?…]["'”’»)\]]*$/.test(part.text) ? opts.sentPause : 0.06) : part.comma ? opts.commaPause : opts.sentPause);
         done += part.text.length;
         const el = (performance.now() - t0) / 1000, rem = (el / done) * (total - done);
         onProg(done / total, `Seslendiriliyor: ${Math.round((done / total) * 100)}% · ${ci + 1}/${chs.length}. bölüm · kalan ~${App.fmtMin(rem / 60)}`);
@@ -464,7 +496,6 @@ const AudioBook = (() => {
     $a('#abGo').onclick = go;
     $a('#abProg').style.display = 'none'; $a('#abGo').disabled = false; $a('#abCancel').textContent = 'Kapat';
     sync();
-    if (App.settings.ttsLang === 'en') App.toast('Not: Ahenk Türkçe bir sestir; İngilizce metin Türkçe sesle okunur.', 5000);
     m.classList.add('open');
   }
   async function go() {

@@ -35,7 +35,7 @@ const Exporter = (() => {
       <div class="rb-group">
         <button id="btnPlay" class="icon-btn play-btn" title="Sesli oku"><svg class="i"><use href="#i-play"/></svg></button>
         <button id="btnStop" class="icon-btn" title="Durdur"><svg class="i"><use href="#i-stop"/></svg></button>
-        <div class="lang-toggle"><button id="langTr" class="on">TR</button><button id="langEn">EN</button></div>
+        <div class="lang-toggle" title="Okuma dili (Oto: karışık metinde her kısım kendi dilinde)"><button data-l="auto" class="on">Oto</button><button data-l="tr">TR</button><button data-l="de">DE</button><button data-l="en">EN</button></div>
         <button id="btnVol" class="icon-btn vol-btn" title="Ses düzeyi"><svg class="i"><use href="#i-vol"/></svg></button>
         <span id="ttsStatus" class="tts-status"></span>
       </div>
@@ -228,9 +228,9 @@ const Exporter = (() => {
       tabs = (await DB.byIndex('tabs', 'docId', meta.id)).map((t) => ({ page: t.page, label: t.label, color: t.color }));
     }
     const payload = {
-      id: meta.id, title: meta.name, ...data, notes, ink, tabs, ahenk: withAhenk,
+      id: meta.id, title: meta.name, ...data, notes, ink, tabs, ahenk: withAhenk, langs: meta.langs || App._autoLangs || null, langMarks: meta.langMarks || [],
       cover: !!App.settings.cover,
-      settings: { coverColor: App.settings.coverColor, leaves: App.settings.leaves, volume: App.settings.volume, sfx: App.settings.sfx, fontFamily: App.settings.fontFamily, theme: App.settings.theme, flipStyle: App.settings.flipStyle, view3d: App.settings.view3d, tilt: App.settings.tilt, spin: App.settings.spin, ttsLang: App.settings.ttsLang, rate: App.settings.rate, sound: App.settings.sound, ahenkSteps: App.settings.ahenkSteps },
+      settings: { coverColor: App.settings.coverColor, leaves: App.settings.leaves, volume: App.settings.volume, sfx: App.settings.sfx, fontFamily: App.settings.fontFamily, theme: App.settings.theme, flipStyle: App.settings.flipStyle, view3d: App.settings.view3d, tilt: App.settings.tilt, spin: App.settings.spin, ttsLang: App.langMode ? App.langMode() : App.settings.ttsLang, rate: App.settings.rate, sound: App.settings.sound, ahenkSteps: App.settings.ahenkSteps },
     };
     const sprite = document.querySelector('body > svg').outerHTML;
     const html = `<!doctype html>
@@ -248,6 +248,7 @@ ${viewerBody(sprite)}
 <script>window.YAPRAK_DATA = ${safe(JSON.stringify(payload))};</script>
 <script>${safe(A.book)}</script>
 <script>${safe(A.shared)}</script>
+<script>${safe(A.dil || '')}</script>
 <script>${safe(A.tts)}</script>
 <script>${safe(A.runtime)}</script>
 </body>

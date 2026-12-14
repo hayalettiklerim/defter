@@ -120,6 +120,205 @@ class AhenkClient {
   }
 }
 
+/* ---------- Piper: Almanca / İngilizce sinir ağı sesleri (rhasspy/piper, MIT) — cihazda, internetsiz ---------- */
+const _scriptOnce = {};
+function loadScriptOnce(src, test) {
+  if (test && test()) return Promise.resolve();
+  if (_scriptOnce[src]) return _scriptOnce[src];
+  _scriptOnce[src] = new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = src; sc.async = true;
+    sc.onload = () => { delete _scriptOnce[src]; res(); };
+    sc.onerror = () => { delete _scriptOnce[src]; rej(new Error(src + ' bulunamadı')); };
+    document.head.appendChild(sc);
+  });
+  return _scriptOnce[src];
+}
+const _b64u8 = async (str) => {
+  try { return new Uint8Array(await (await fetch('data:application/octet-stream;base64,' + str)).arrayBuffer()); }
+  catch { const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+};
+const _gunzip = async (u8) => new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+class PiperClient {
+  constructor() { this.state = 'idle'; this.msg = ''; this.voices = {}; this.loading = {}; this.reqs = new Map(); this.id = 1; this.q = Promise.resolve(); this.subs = []; this.failed = {}; }
+  get usable() { return typeof Worker !== 'undefined' && 'DecompressionStream' in window && typeof WebAssembly === 'object'; }
+  on(f) { this.subs.push(f); }
+  emit() { this.subs.forEach((f) => { try { f(this); } catch {} }); }
+  has(lang) { return !!(window.PIPER_MANIFEST ? window.PIPER_MANIFEST[lang] : ['de', 'en'].includes(lang)); }
+  ready(lang) { return !!this.voices[lang]; }
+  _call(msg, transfer) {
+    return new Promise((res, rej) => { const id = this.id++; this.reqs.set(id, { res, rej }); this.w.postMessage({ ...msg, id }, transfer || []); });
+  }
+  init() {
+    if (this._init) return this._init;
+    this._init = (async () => {
+      if (!this.usable) throw new Error('Bu tarayıcı Almanca/İngilizce sinir ağı sesini desteklemiyor.');
+      this.state = 'loading'; this.msg = 'Almanca/İngilizce ses motoru yükleniyor…'; this.emit();
+      await loadScriptOnce('lib/piper/piper-motor.js', () => window.PIPER_WORKER_SRC);
+      await loadScriptOnce('lib/piper/fonem.js', () => window.PIPER_PHON);
+      await loadScriptOnce('models/piper-manifest.js', () => window.PIPER_MANIFEST);
+      await loadScriptOnce('lib/ort/ort-wasm.gz.js', () => window.AHENK_WASM_GZ || window.PIPER_ORT_WASM);
+      if (window.AHENK_WASM_GZ) window.PIPER_ORT_WASM = window.AHENK_WASM_GZ;
+      const wasm = await _gunzip(await _b64u8(window.PIPER_ORT_WASM));
+      const phonWasm = await _gunzip(await _b64u8(window.PIPER_PHON.wasm));
+      const phonDataBuf = await _gunzip(await _b64u8(window.PIPER_PHON.data));
+      this.w = new Worker(URL.createObjectURL(new Blob([window.PIPER_WORKER_SRC], { type: 'text/javascript' })));
+      await new Promise((res, rej) => {
+        this.w.onmessage = ({ data }) => {
+          if (data.type === 'ready') { res(); return; }
+          if (data.type === 'voice') { const r = this.reqs.get(data.id); if (r) { this.reqs.delete(data.id); r.res(); } return; }
+          const r = this.reqs.get(data.id);
+          if (data.type === 'audio' && r) { this.reqs.delete(data.id); r.res({ audio: data.audio, sampleRate: data.sampleRate }); }
+          else if (data.type === 'error') { if (r) { this.reqs.delete(data.id); r.rej(new Error(data.message)); } else rej(new Error(data.message)); }
+        };
+        this.w.onerror = (e) => rej(new Error(e.message || 'Piper işçisi açılamadı'));
+        this.w.postMessage({ type: 'init', wasm, phonWasm, phonDataBuf }, [wasm, phonWasm, phonDataBuf]);
+      });
+      this.state = 'ready'; this.msg = ''; this.emit();
+    })();
+    this._init.catch((e) => { this.state = 'error'; this.msg = e.message; this._init = null; this.emit(); });
+    return this._init;
+  }
+  voice(lang) {
+    if (this.voices[lang]) return Promise.resolve();
+    if (this.loading[lang]) return this.loading[lang];
+    this.loading[lang] = (async () => {
+      await this.init();
+      const M = window.PIPER_MANIFEST[lang]; if (!M) throw new Error('Bu dil için ses yok: ' + lang);
+      const label = lang === 'de' ? 'Almanca' : 'İngilizce';
+      if (location.protocol === 'file:') throw new Error('doğal ' + label + ' ses yalnızca Yaprak sunucudan açıldığında (GitHub Pages ya da baslat) çalışır');
+      this.msg = `${label} ses yükleniyor…`; this.emit();
+      const r = await fetch(M.file);
+      if (!r.ok) throw new Error(label + ' ses dosyası bulunamadı (' + M.file + ')');
+      const total = +r.headers.get('content-length') || 0, chunks = []; let got = 0;
+      const rd = r.body.getReader();
+      for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; if (total) { this.msg = `${label} ses yükleniyor… %${Math.round(got / total * 100)}`; this.emit(); } }
+      const u8 = new Uint8Array(got); let off = 0; for (const c of chunks) { u8.set(c, off); off += c.length; }
+      this.msg = `${label} ses açılıyor…`; this.emit();
+      const model = u8[0] === 0x1f && u8[1] === 0x8b ? await _gunzip(u8) : u8.buffer;   // sunucu zaten açtıysa
+      await this._call({ type: 'voice', lang, model, cfg: { sample_rate: M.sample_rate, inference: M.inference, espeak: M.espeak } }, [model]);
+      this.voices[lang] = true; this.msg = ''; this.emit();
+    })();
+    this.loading[lang].catch((e) => { this.failed[lang] = e.message; }).finally(() => { delete this.loading[lang]; });
+    return this.loading[lang];
+  }
+  say(text, { lang = 'en', speed = 1 } = {}) {
+    const run = async () => {
+      await this.voice(lang);
+      const t = performance.now();
+      const d = await this._call({ type: 'say', lang, text, speed });
+      d.ms = performance.now() - t; d.lang = lang;
+      return d;
+    };
+    const p = this.q.then(run, run);
+    this.q = p.catch(() => {});
+    return p;
+  }
+}
+
+/* ---------- Dil algılama: Türkçe / Almanca / İngilizce karışık metin ---------- */
+const LangSeg = (() => {
+  const W = (s) => new Set(s.split(/\s+/).filter(Boolean));
+  const TR = W(`ve bir bu da de ile için çok daha en ama gibi olarak olan sonra kadar ne var yok değil ben sen o biz siz onlar şu her ise mi mı mu mü ki diye nasıl neden niçin nerede ne zaman hangi kim kendi bütün tüm bazı hiç hem ya veya fakat ancak çünkü eğer şimdi bugün yarın dün evet hayır lütfen teşekkür teşekkürler merhaba günaydın iyi kötü büyük küçük yeni eski güzel önce sonra burada orada şey zaman gün yıl adam kadın çocuk ev okul kitap su yemek gitmek gelmek yapmak etmek olmak demek anlamı anlamına türkçe almanca ingilizce kelime kelimeler cümle örnek not notlar ders konu fiil isim sıfat zamir çoğul tekil anlam soru cevap cevabı dikkat yani göre bile artık hep sadece yine böyle şöyle öyle onun bunun benim senin bizim sizin onların bana sana ona beni seni onu`);
+  const DE = W(`der die das den dem des ein eine einen einem einer eines und oder aber ist sind war waren bin bist hat haben habe hast wird werden wurde ich du er sie es wir ihr mich dich sich mir dir ihm ihn uns euch nicht kein keine keinen auch noch schon nur sehr mit von zu zum zur für auf aus bei nach über unter vor hinter neben zwischen durch gegen ohne um wie was wer wo wann warum wohin woher welche welcher welches dass weil wenn als ob so dann denn doch ja nein bitte danke hallo tschüss guten tag morgen abend nacht heute gestern gut schlecht groß klein neu alt schön hier dort jetzt immer nie oft viel viele wenig mehr man kann können muss müssen will wollen soll sollen darf dürfen mag möchte gehen kommen machen sagen sehen geben nehmen essen trinken wohnen heißen heiße heißt spielen lernen arbeiten haus schule buch wasser mann frau kind kinder hund katze freund freundin mutter vater stadt land zeit jahr woche straße auto deutsch deutschland sprechen spricht`);
+  const EN = W(`the a an and or but is are was were be been being am i you he she it we they me him her us them my your his its our their this that these those what who where when why how which there here not no yes do does did done have has had will would can could should shall may might must of to in on at by for with from about into over under after before between through without up down out off again very also only just too more most some any all each every one two first new old good great little big other same such than then so if because as while until please thank thanks hello hi bye go goes going went come came make made say said see saw get got take took know think want like look use find give tell work call try ask need feel become leave put mean keep let begin seem help talk turn start show hear play run move live believe hold bring happen write provide sit stand lose pay meet include continue set learn change lead understand watch follow stop create speak read allow add spend grow open walk win offer remember love consider appear buy wait serve die send expect build stay fall cut reach kill remain people time year day way man woman child world school life hand part place case week company system program question government number night point home water room mother area money story fact month lot right study book eye job word business issue side kind head house service friend father power hour game line end member law car city community name president team minute idea kid body information back parent face others level office door health person art war history party result morning reason research girl guy moment air teacher force education apple dog cat english`);
+  const TR_SUF = /(lar|ler|lık|lik|luk|lük|dır|dir|dur|dür|tır|tir|tur|tür|yor|mak|mek|ları|leri|sın|sin|sun|sün|ım|im|um|üm|ımız|imiz|ında|inde|ından|inden|daki|deki|nın|nin|nun|nün|yla|yle|ca|ce|ça|çe|dan|den|tan|ten|acak|ecek|mış|miş|muş|müş|dı|di|du|dü|tı|ti|tu|tü)$/;
+  const DE_PAT = /(sch|ung$|heit$|keit$|lich$|chen$|tz|ck|ß|ä|^ge.+t$|^ver|^be[a-zäöü]{3,}|^zu|ie|ei|eu|äu|pf|^sp|^st[a-zäöü]|en$|er$|zt$)/;
+  const EN_PAT = /(th|wh|^w|ing$|tion$|ness$|ly$|ou|ea|ee|oo|ght|y$|ck|^kn|qu|w[aeiou]|'s$|n't$|'re$|'ll$|'ve$|ed$)/;
+  // sık kelime + harf üçlüsü modeli (js/dil-veri.js); yoksa yalnızca kurallar
+  let M = null;
+  function model() {
+    if (M || !window.YAPRAK_DIL) return M;
+    M = {};
+    for (const l in window.YAPRAK_DIL) {
+      const d = window.YAPRAK_DIL[l], words = new Map();
+      for (const z in d.w) d.w[z].split(' ').forEach((w) => words.set(w, +z));
+      M[l] = { words, tri: d.t, floor: d.f };
+    }
+    return M;
+  }
+  const lowTr = (x) => x.replace(/I/g, 'ı').replace(/İ/g, 'i').toLowerCase();
+  // tek kelime puanı: {tr, de, en} (yüksek = o dile daha uygun)
+  function score(raw) {
+    const core = raw.replace(/^[^\p{L}']+|[^\p{L}']+$/gu, '');
+    if (!core || !/\p{L}/u.test(core)) return null;
+    const wTr = lowTr(core), wl = core.toLowerCase();
+    const s = { tr: 0, de: 0, en: 0 };
+    const md = model();
+    if (md) {
+      for (const l of ['tr', 'de', 'en']) {
+        const m = md[l]; if (!m) continue;
+        const w = l === 'tr' ? wTr : wl;
+        const x = '^' + w + '$'; let ll = 0, n = 0;
+        for (let i = 0; i < x.length - 2; i++) { const v = m.tri[x.slice(i, i + 3)]; ll += v != null ? v : m.floor; n++; }
+        s[l] += (n ? ll / n : m.floor) * 0.9;
+        const z = m.words.get(w);
+        if (z) s[l] += 2.2 + z * 0.35;
+      }
+      // ortak ölçek: en iyiye göre
+      const mx = Math.max(s.tr, s.de, s.en); for (const k in s) s[k] -= mx;
+    } else {
+      if (TR.has(wTr)) s.tr += 3; if (DE.has(wl)) s.de += 3; if (EN.has(wl)) s.en += 3;
+      if (wTr.length > 3 && TR_SUF.test(wTr)) s.tr += 1;
+      if (DE_PAT.test(wl)) s.de += 0.8; if (EN_PAT.test(wl)) s.en += 0.8;
+    }
+    // harfler: kesin işaretler
+    if (/[ışğ]/.test(wTr) || /[İı]/.test(core)) s.tr += 4;
+    if (/ç/.test(wl)) s.tr += 2;
+    if (/[äß]/.test(wl)) s.de += 4;
+    if (/[öü]/.test(wl)) s.en -= 3;
+    if (/[âîû]/.test(wl)) s.tr += 1;
+    if (/[qwx]/.test(wl)) s.tr -= 2.5;
+    if (/'(s|t|re|ll|ve|d|m)$/.test(wl)) s.en += 2;
+    return s;
+  }
+  // metni dil parçalarına ayır: noktalama/çizgi/eşittir/parantez sınırlarında karar ver
+  const SEP_AFTER = /([.!?…;:=]|[–—-]{1,2}|[,)\]»”"’])$/;
+  function split(words, opt) {
+    const langs = opt.langs && opt.langs.length ? opt.langs : ['tr', 'de', 'en'];
+    const main = opt.main || langs[0];
+    if (opt.mode && opt.mode !== 'auto') return [{ lang: opt.mode, words }];
+    if (langs.length === 1) return [{ lang: langs[0], words }];
+    // 1) parçalar
+    const segs = []; let cur = [];
+    words.forEach((w) => {
+      if (/^[–—=:\-→>|/]+$/.test(w.t)) { cur.push(w); segs.push(cur); cur = []; return; }   // "Hund – köpek": çizgi önceki parçaya
+      if (/^[(\[«“"]/.test(w.t) && cur.length) { segs.push(cur); cur = []; }
+      cur.push(w);
+      if (SEP_AFTER.test(w.t) && !/^\d+[.,]$/.test(w.t)) { segs.push(cur); cur = []; }
+    });
+    if (cur.length) segs.push(cur);
+    // 2) her parçanın dili (elle işaretlenen önce)
+    let prev = opt.prev || null;
+    const out = segs.map((seg, segIdx) => {
+      const forced = opt.mark && opt.mark(seg[0].g);
+      if (forced) { prev = forced; return { lang: forced, words: seg }; }
+      const tot = { tr: 0, de: 0, en: 0 }; let n = 0;
+      seg.forEach((w) => { const s = score(w.t); if (s) { n++; for (const k in tot) tot[k] += s[k]; } });
+      // "yabancı – Türkçe" sözlük satırı: ayraçtan sonraki parça büyük olasılıkla ana dil (Türkçe)
+      const gloss = segIdx > 0 && /[–—=:\-→>(]$|^[(]/.test(segs[segIdx - 1][segs[segIdx - 1].length - 1].t + (seg[0].t[0] === '(' ? '(' : ''));
+      let best = null, bv = -1e9, second = -1e9;
+      langs.forEach((l) => { const v = tot[l] + (l === prev && !gloss ? 0.8 : 0) + (l === main ? (gloss ? 2.5 : 0.3) : 0); if (v > bv) { second = bv; bv = v; best = l; } else if (v > second) second = v; });
+      if (!n) best = gloss ? main : (prev || main);
+      else if (!gloss && bv - second < 0.6 && prev && langs.includes(prev)) best = prev;   // kararsızsa önceki dille devam
+      prev = best;
+      return { lang: best, words: seg };
+    });
+    // 3) aynı dildeki komşu parçaları birleştir
+    const runs = [];
+    out.forEach((r) => { const last = runs[runs.length - 1]; if (last && last.lang === r.lang) last.words = last.words.concat(r.words); else runs.push({ lang: r.lang, words: r.words.slice() }); });
+    return runs;
+  }
+  function detect(text, langs) {
+    const words = text.split(/\s+/).filter(Boolean).map((t, i) => ({ t, g: i }));
+    const r = split(words, { langs: langs || ['tr', 'de', 'en'] });
+    const cnt = {}; r.forEach((x) => { cnt[x.lang] = (cnt[x.lang] || 0) + x.words.length; });
+    return Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || 'tr';
+  }
+  // sese gidecek metin: tek başına duran "=", "–", "→" gibi işaretler okunmasın
+  function speakText(words) { return words.map((w) => w.t).filter((t) => /[\p{L}\p{N}]/u.test(t)).join(' ').replace(/\s*[=→]\s*/g, ' ').trim() || words.map((w) => w.t).join(' '); }
+  return { split, score, detect, speakText };
+})();
+
 const Voices = {
   list: [],
   load() {
@@ -149,7 +348,7 @@ const Voices = {
 
 class Reader {
   constructor(app) {
-    this.app = app; this.ahenk = new AhenkClient();
+    this.app = app; this.ahenk = new AhenkClient(); this.piper = new PiperClient();
     this.state = 'stopped'; this.session = 0; this.lastG = null; this.engine = 'web';
   }
   get s() { return this.app.settings; }
@@ -161,9 +360,29 @@ class Reader {
   setVolume(v) { if (this.gain) this.gain.gain.value = v; }
   setState(state, msg = '') { this.state = state; this.app.onReaderState(state, msg); }
   pickEngine() {
-    if (this.s.ttsLang === 'en') return 'web';
     if (this._forceWeb) { this._forceWeb = false; return 'web'; }
-    return this.s.ttsEngine === 'ahenk' && this.ahenk.usable && this.ahenk.state !== 'error' ? 'ahenk' : 'web';
+    const m = this.langOpts().mode;
+    if (this.s.ttsEngine !== 'ahenk') return 'web';
+    if (m === 'de' || m === 'en') return this.piperOn() ? 'ahenk' : 'web';
+    return (this.ahenk.usable && this.ahenk.state !== 'error') || this.piperOn() ? 'ahenk' : 'web';
+  }
+  // okuma dili seçenekleri: mode 'auto' | 'tr' | 'de' | 'en', langs: defterde olabilecek diller, mark: elle işaret
+  langOpts() {
+    if (this.app.langOpts) return this.app.langOpts();
+    const l = this.s.ttsLang || 'auto';
+    return { mode: l, langs: ['tr', 'de', 'en'], main: 'tr' };
+  }
+  piperOn() { return this.s.foreignVoice !== 'web' && this.piper.usable; }
+  runsOf(ch) {
+    const o = this.langOpts();
+    const runs = LangSeg.split(ch.words, { ...o, prev: this._prevLang });
+    if (runs.length) this._prevLang = runs[runs.length - 1].lang;
+    return runs.map((r) => ({ words: r.words, text: LangSeg.speakText(r.words), lang: r.lang }));
+  }
+  webVoice(lang) {
+    if (!this._wv) this._wv = {};
+    if (!(lang in this._wv)) this._wv[lang] = Voices.pick(lang, lang === 'en' ? this.s.voiceEn : lang === 'de' ? this.s.voiceDe : this.s.voiceTr);
+    return this._wv[lang];
   }
   // opts.minutes: bu kadar dakika sonra cümle bitince dur
   async start(g, endG = null, opts = {}) {
@@ -175,16 +394,17 @@ class Reader {
     const doc = this.app.doc; if (!doc) return;
     this.cur = { p: doc.pageOf(g), i: null, g };
     this.endG = endG; this.lastG = g;
-    this.engine = this.pickEngine();
+    this.engine = this.pickEngine(); this._wv = null; this._prevLang = null;
+    const mode = this.langOpts().mode;
     if (this.engine === 'web' && !('speechSynthesis' in window)) { this.app.toast('Bu tarayıcı sesli okumayı desteklemiyor.'); return; }
     this.setState('playing', this.engine === 'ahenk' ? 'Ahenk' : 'Tarayıcı sesi');
-    if (this.engine === 'ahenk') {
+    if (this.engine === 'ahenk' && mode !== 'de' && mode !== 'en' && this.ahenk.usable && this.ahenk.state !== 'error') {
       if (this.ahenk.state !== 'ready') {
         this.setState('loading', this.ahenk.msg || 'Ahenk hazırlanıyor…');
         try { await this.ahenk.init(); } catch (e) {
           if (sess !== this.session) return;
-          this.app.toast('Ahenk açılamadı, tarayıcı sesiyle devam ediliyor. ' + (e.message || ''), 6000);
-          this.engine = 'web';
+          this.app.toast('Ahenk açılamadı, Türkçe kısımlar tarayıcı sesiyle okunacak. ' + (e.message || ''), 6000);
+          if (!this.piperOn()) this.engine = 'web';
         }
         if (sess !== this.session) return;
         this.setState('playing', this.engine === 'ahenk' ? 'Ahenk' : 'Tarayıcı sesi');
@@ -194,14 +414,14 @@ class Reader {
   }
   pause() {
     if (this.state !== 'playing' && this.state !== 'loading') return;
-    if (this.engine === 'ahenk' && this.ctx && this.state === 'playing') { this.ctx.suspend(); this.setState('paused'); return; }
+    if (this.engine === 'ahenk' && this.ctx && this.state === 'playing') { this.ctx.suspend(); try { speechSynthesis.pause(); } catch {} this.setState('paused'); return; }
     const g = this.lastG;
     this.stop(true);
     this.lastG = g; this.setState('paused');
   }
   resume() {
     if (this.state !== 'paused') return;
-    if (this.engine === 'ahenk' && this.ctx && this.ctx.state === 'suspended') { this.ctx.resume(); this.setState('playing', 'Ahenk'); return; }
+    if (this.engine === 'ahenk' && this.ctx && this.ctx.state === 'suspended') { this.ctx.resume(); try { speechSynthesis.resume(); } catch {} this.setState('playing', 'Ahenk'); return; }
     this.start(this.lastG ?? 0, this.endG, { keepLimit: true });
   }
   stop(silent) {
@@ -242,22 +462,29 @@ class Reader {
 
   /* --- tarayıcı sesi --- */
   async loopWeb(sess) {
-    const lang = this.s.ttsLang;
-    const voice = Voices.pick(lang, lang === 'en' ? this.s.voiceEn : this.s.voiceTr);
-    if (!voice) this.app.toast(lang === 'en' ? 'Bu cihazda İngilizce ses bulunamadı; varsayılan ses kullanılıyor.' : 'Bu cihazda Türkçe tarayıcı sesi yok; Ahenk motorunu seçebilirsin.', 5000);
     while (sess === this.session) {
       if (this._timeUp) { this.finish('Seçtiğin süre doldu, okuma durdu.'); return; }
       const ch = await this.nextChunk(220);
       if (sess !== this.session) return;
       if (!ch) { this.finish(); return; }
       this.app.markSentence(ch.words);
-      await this.speakWeb(ch, sess, voice, lang);
+      for (const r of this.runsOf(ch)) {
+        if (sess !== this.session) return;
+        await this.speakWeb(r, sess, this.webVoice(r.lang), r.lang);
+      }
     }
+  }
+  noVoiceWarn(lang) {
+    if (!this._warned) this._warned = {};
+    if (this._warned[lang]) return; this._warned[lang] = true;
+    const n = { tr: 'Türkçe', de: 'Almanca', en: 'İngilizce' }[lang] || lang;
+    this.app.toast(`Bu cihazda ${n} tarayıcı sesi bulunamadı; varsayılan ses kullanılıyor.`, 5000);
   }
   speakWeb(ch, sess, voice, lang) {
     return new Promise((res) => {
       const u = new SpeechSynthesisUtterance(ch.text);
-      u.lang = voice ? voice.lang : lang === 'en' ? 'en-US' : 'tr-TR';
+      if (!voice) this.noVoiceWarn(lang);
+      u.lang = voice ? voice.lang : ({ en: 'en-US', de: 'de-DE' }[lang] || 'tr-TR');
       if (voice) u.voice = voice;
       u.rate = this.s.rate; u.pitch = 1; u.volume = this.s.volume ?? 1;
       const starts = []; let c = 0;
@@ -304,44 +531,59 @@ class Reader {
       this._autoSteps = ladder[i + 1]; this._rtf *= ladder[i + 1] / ladder[i];
     }
   }
+  // bir dil parçasını sese çevir: Türkçe → Ahenk, Almanca/İngilizce → Piper; olmazsa tarayıcı sesi
+  synthRun(ch, speed) {
+    const web = Promise.resolve({ kind: 'web' });
+    if (ch.lang === 'tr') {
+      if (!this.ahenk.usable || this.ahenk.state === 'error') return web;
+      return this.ahenk.say(ch.text, { steps: () => this.ahenkStepsNow(), speed }).then((d) => { this.adaptSteps(d); return { kind: 'audio', d }; }, () => ({ kind: 'web' }));
+    }
+    if (!this.piperOn() || this.piper.failed[ch.lang] || !this.piper.has(ch.lang)) return web;
+    return this.piper.say(ch.text, { lang: ch.lang, speed }).then((d) => ({ kind: 'audio', d }), (e) => {
+      if (!this._piperWarned) { this._piperWarned = true; this.app.toast(`${ch.lang === 'de' ? 'Almanca' : 'İngilizce'} ses açılamadı, cihazın sesiyle okunacak. ${e.message || ''}`, 6000); }
+      this.piper.failed[ch.lang] = e.message || 'hata';
+      return { kind: 'web' };
+    });
+  }
   async loopAhenk(sess) {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     const speed = clamp(this.s.rate, 0.7, 1.4);
-    const synth = (ch) => this.ahenk.say(ch.text, { steps: () => this.ahenkStepsNow(), speed }).then((d) => { this.adaptSteps(d); return { ch, d }; });
-    // birkaç cümleyi önceden hazırla: sıradaki cümle okunurken arkadakiler seslendirilir
+    // birkaç cümleyi önceden hazırla: sıradaki okunurken arkadakiler seslendirilir
     const LOOK = 3, q = []; let ended = false;
     const fill = async () => {
       while (!ended && q.length < LOOK && sess === this.session) {
         const c = await this.nextChunk(260);
         if (sess !== this.session) return;
         if (!c) { ended = true; break; }
-        const pr = synth(c); pr.catch(() => {}); q.push({ ch: c, pr });
+        const runs = this.runsOf(c);
+        runs.forEach((r, k) => { r.last = k === runs.length - 1; const pr = this.synthRun(r, speed); pr.catch(() => {}); q.push({ ch: r, pr }); });
       }
     };
     await fill();
     if (sess !== this.session) return;
     if (!q.length) { this.finish(); return; }
+    const lname = { tr: 'Ahenk', de: 'Almanca ses', en: 'İngilizce ses' };
     while (sess === this.session && q.length) {
       const { ch, pr } = q.shift();
       this.app.markSentence(ch.words); this.hl(ch.words[0]);
-      this.setState(this.state === 'paused' ? 'paused' : 'playing', 'Ahenk seslendiriyor…');
-      let r;
-      try { r = await pr; } catch (e) {
-        if (sess !== this.session) return;
-        this.app.toast('Ahenk hata verdi, tarayıcı sesine geçiliyor.', 5000);
-        this._forceWeb = true; const g = ch.words[0].g; this.start(g, this.endG); return;
-      }
+      let waitT = null;
+      if (ch.lang !== 'tr' && this.piperOn() && !this.piper.ready(ch.lang)) {
+        const upd = () => { if (this.state !== 'paused') this.setState('loading', this.piper.msg || 'Ses hazırlanıyor…'); };
+        upd(); waitT = setInterval(upd, 400);
+      } else this.setState(this.state === 'paused' ? 'paused' : 'playing', lname[ch.lang] + ' seslendiriyor…');
+      const r = await pr; clearInterval(waitT);
       if (sess !== this.session) return;
       fill();
-      this.setState(this.state === 'paused' ? 'paused' : 'playing', 'Ahenk');
-      await this.play(r, sess);
+      this.setState(this.state === 'paused' ? 'paused' : 'playing', r.kind === 'web' ? 'Tarayıcı sesi' : lname[ch.lang]);
+      if (r.kind === 'web') await this.speakWeb(ch, sess, this.webVoice(ch.lang), ch.lang);
+      else await this.play({ ch, d: r.d }, sess);
       if (sess !== this.session) return;
       if (this._timeUp) { this.finish('Seçtiğin süre doldu, okuma durdu.'); return; }
       await fill();
       if (sess !== this.session) return;
       if (!q.length) { this.finish(); return; }
-      const gap = /[.!?…]["'”’»)\]]*$/.test(ch.text) ? Math.max(0, Number(this.s.sentGap ?? 0.1)) : 0.04;
+      const gap = /[.!?…]["'”’»)\]]*$/.test(ch.text) ? Math.max(0, Number(this.s.sentGap ?? 0.1)) : (Number(this.s.commaGap ?? 0.04) >= 0.3 ? 0.05 : Math.max(0.03, Number(this.s.commaGap ?? 0.04)));
       if (gap > 0.01) await new Promise((r2) => setTimeout(r2, gap * 1000 / speed));
     }
   }
@@ -395,21 +637,29 @@ class Reader {
   }
 
   async speakSample(text, lang) {
-    if (lang === 'tr' && this.s.ttsEngine === 'ahenk' && this.ahenk.usable) {
+    if (!lang || lang === 'auto') lang = LangSeg.detect(text, this.langOpts().langs);
+    const playBuf = async (d) => {
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      await this.ctx.resume();
+      const buf = this.ctx.createBuffer(1, d.audio.length, d.sampleRate); buf.copyToChannel(d.audio, 0);
+      const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.out()); s.start();
+      this._sample = s;
+    };
+    if (this.s.ttsEngine === 'ahenk') {
       try {
-        const d = await this.ahenk.say(text, { steps: this.ahenkStepsNow(), speed: clamp(this.s.rate, 0.7, 1.4) });
-        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-        await this.ctx.resume();
-        const buf = this.ctx.createBuffer(1, d.audio.length, d.sampleRate); buf.copyToChannel(d.audio, 0);
-        const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.out()); s.start();
-        return;
-      } catch (e) { this.app.toast('Ahenk: ' + (e.message || 'hata')); }
+        if (lang === 'tr' && this.ahenk.usable) { await playBuf(await this.ahenk.say(text, { steps: this.ahenkStepsNow(), speed: clamp(this.s.rate, 0.7, 1.4) })); return; }
+        if ((lang === 'de' || lang === 'en') && this.piperOn()) {
+          if (!this.piper.ready(lang)) this.app.toast(`${lang === 'de' ? 'Almanca' : 'İngilizce'} ses ilk kez hazırlanıyor (bir kez, ~18 MB)…`, 4000);
+          await playBuf(await this.piper.say(text, { lang, speed: clamp(this.s.rate, 0.7, 1.4) })); return;
+        }
+      } catch (e) { this.app.toast('Ses: ' + (e.message || 'hata')); }
     }
     if (!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    const v = Voices.pick(lang, lang === 'en' ? this.s.voiceEn : this.s.voiceTr);
-    if (v) u.voice = v; u.lang = v ? v.lang : lang === 'en' ? 'en-US' : 'tr-TR'; u.rate = this.s.rate; u.volume = this.s.volume ?? 1;
+    const v = this.webVoice(lang);
+    if (v) u.voice = v; u.lang = v ? v.lang : ({ en: 'en-US', de: 'de-DE' }[lang] || 'tr-TR'); u.rate = this.s.rate; u.volume = this.s.volume ?? 1;
     speechSynthesis.speak(u);
   }
+
 }

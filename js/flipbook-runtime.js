@@ -12,7 +12,7 @@
   if (saved.ahenkSteps === 16) delete saved.ahenkSteps;
   const settings = Object.assign({
     board: false, theme: 'atolye', volume: 1, sfx: 0.6, leaves: true, coverColor: '', flipStyle: 'curl', flipSpeed: 1, sound: true, view3d: false, tilt: 30, spin: 0, layout: 'auto',
-    ttsLang: 'tr', ttsEngine: 'web', voiceTr: '', voiceEn: '', rate: 1, follow: true, ahenkSteps: 0, sentGap: 0.1, commaGap: 0.04, lastPage: 0,
+    ttsLang: 'auto', ttsEngine: 'web', foreignVoice: 'web', voiceTr: '', voiceEn: '', rate: 1, follow: true, ahenkSteps: 0, sentGap: 0.1, commaGap: 0.04, lastPage: 0,
   }, D.settings || {}, saved);
   settings.ttsEngine = D.ahenk ? 'ahenk' : 'web';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} };
@@ -113,6 +113,7 @@
       $('#ttsStatus').textContent = state === 'paused' ? 'Duraklatıldı' : state === 'stopped' ? '' : msg || '';
     },
   };
+  App.langOpts = () => ({ mode: settings.ttsLang || 'auto', langs: D.langs || ['tr', 'de', 'en'], main: 'tr', mark: (g) => { const ms = D.langMarks || []; for (let i = ms.length - 1; i >= 0; i--) if (g >= ms[i].a && g <= ms[i].b) return ms[i].l; return null; } });
   window.App = App;
 
   // tema ve görünüm
@@ -129,7 +130,7 @@
     $('#btn3d').classList.toggle('on', settings.view3d);
     $('#btnFlip').querySelector('span').textContent = settings.flipStyle === 'curl' ? 'Kıvrılma' : '3B Yaprak';
     $('#btnTheme').querySelector('span').textContent = THEME_NAMES[settings.theme];
-    $('#langTr').classList.toggle('on', settings.ttsLang === 'tr'); $('#langEn').classList.toggle('on', settings.ttsLang === 'en');
+    $$('.lang-toggle button').forEach((b) => b.classList.toggle('on', b.dataset.l === (settings.ttsLang || 'auto')));
     $('#btnSound').classList.toggle('on', settings.sound);
     const dbl = book.mode === 'double';
     $('#btnLayout').innerHTML = dbl ? '<svg class="i"><use href="#i-page"/></svg><span>Dikey</span>' : '<svg class="i"><use href="#i-book"/></svg><span>Yatay</span>';
@@ -175,8 +176,8 @@
   apply();
   if ('speechSynthesis' in window) { Voices.load(); speechSynthesis.onvoiceschanged = () => Voices.load(); }
   if (D.ahenk) {
-    reader.ahenk.on((a) => { if (a.state === 'loading' && settings.ttsLang === 'tr') $('#ttsStatus').textContent = a.msg; });
-    setTimeout(() => { if (settings.ttsLang === 'tr' && reader.ahenk.state === 'idle') reader.ahenk.init().catch(() => {}); }, 1500);
+    reader.ahenk.on((a) => { if (a.state === 'loading' && settings.ttsLang !== 'en' && settings.ttsLang !== 'de') $('#ttsStatus').textContent = a.msg; });
+    setTimeout(() => { if (settings.ttsLang !== 'en' && settings.ttsLang !== 'de' && reader.ahenk.state === 'idle') reader.ahenk.init().catch(() => {}); }, 1500);
   }
 
   function closePop() { $('#popover').classList.remove('open'); }
@@ -191,7 +192,7 @@
       const b = ev.target.closest('button'); if (!b) return; closePop();
       if (b.dataset.a === 'play') reader.start(g);
       else if (b.dataset.a === 'stop') reader.stop();
-      else reader.speakSample(w.textContent.replace(/[^\p{L}\p{N}'’-]/gu, ''), settings.ttsLang);
+      else reader.speakSample(w.textContent.replace(/[^\p{L}\p{N}'’-]/gu, ''), App.langOpts().mark(+w.dataset.g) || settings.ttsLang);
     };
     pop.classList.add('open');
     const r = pop.getBoundingClientRect();
@@ -222,8 +223,7 @@
   $('#sfxRange').oninput = (e) => { settings.sfx = +e.target.value; settings.sound = settings.sfx > 0; $('#sfxVal').textContent = Math.round(settings.sfx * 100) + '%'; save(); };
   $('#sfxRange').onchange = () => { apply(); Sound.play('end'); };
   $('#btnSound').onclick = () => { settings.sound = !settings.sound; apply(); };
-  $('#langTr').onclick = () => { settings.ttsLang = 'tr'; apply(); if (reader.state !== 'stopped') reader.start(reader.lastG ?? 0); };
-  $('#langEn').onclick = () => { settings.ttsLang = 'en'; apply(); if (reader.state !== 'stopped') reader.start(reader.lastG ?? 0); };
+  $$('.lang-toggle button').forEach((b) => { b.onclick = () => { settings.ttsLang = b.dataset.l; apply(); if (reader.state !== 'stopped') reader.start(reader.lastG ?? 0); }; });
   const playPause = () => {
     if (reader.state === 'playing' || reader.state === 'loading') reader.pause();
     else if (reader.state === 'paused') reader.resume();

@@ -6,7 +6,7 @@ css/style.css, js/book.js, js/tts.js ya da js/flipbook-runtime.js değişirse bu
 import json, os
 kok = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 oku = lambda p: open(os.path.join(kok, p), encoding='utf-8').read()
-veri = {'css': oku('css/fonts.css') + oku('css/style.css'), 'book': oku('js/book.js'), 'shared': oku('js/shared.js'), 'tts': oku('js/tts.js'), 'runtime': oku('js/flipbook-runtime.js')}
+veri = {'css': oku('css/fonts.css') + oku('css/style.css'), 'book': oku('js/book.js'), 'shared': oku('js/shared.js'), 'dil': oku('js/dil-veri.js'), 'tts': oku('js/tts.js'), 'runtime': oku('js/flipbook-runtime.js')}
 with open(os.path.join(kok, 'js/export-assets.js'), 'w', encoding='utf-8') as f:
     f.write('/* Otomatik üretildi: araclar/paketle.py — elle düzenleme. */\nwindow.YAPRAK_ASSETS = ' + json.dumps(veri, ensure_ascii=False) + ';\n')
 import base64

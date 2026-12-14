@@ -795,3 +795,22 @@ body[data-theme="atolye"] .lib-empty b { color: #fff; }
 @media (max-width: 900px) and (orientation: portrait) {
   body.ereader.er-bars .er-info.bottom, body.ereader.er-bars .er-prog { bottom: calc(108px + env(safe-area-inset-bottom)); }
 }
+
+/* ---------- uygulama olarak yükleme ---------- */
+body:not(.lib-open) #btnInstallTop { display: none; }
+.install-btn { background: #e0a04a !important; color: #23180c !important; border-color: #c88a36 !important; font-weight: 700; }
+.install-btn .i { width: 20px; height: 20px; }
+.install-card { width: min(440px, 100%); }
+.ins-head { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.ins-head img { border-radius: 14px; flex: none; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+.ins-head h3 { margin: 0 0 4px; }
+.ins-head p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.ins-steps { margin: 6px 0 0; padding-left: 22px; line-height: 1.55; font-size: 15px; }
+.ins-steps li { margin: 6px 0; }
+.ins-ico { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); font-size: 13px; }
+.ins-note, .ins-warn { font-size: 13.5px; color: var(--muted); margin: 10px 0 0; }
+.ins-warn { color: inherit; background: rgba(224,160,74,.15); border: 1px solid rgba(224,160,74,.5); padding: 10px 12px; border-radius: 12px; }
+/* ana ekrandan açıldığında (tam ekran uygulama): çentik/durum çubuğu payı */
+body.pwa .topbar { height: calc(56px + env(safe-area-inset-top)); }
+body.pwa main { top: calc(56px + env(safe-area-inset-top)); }
+body.pwa .drawer { top: calc(56px + env(safe-area-inset-top)); }

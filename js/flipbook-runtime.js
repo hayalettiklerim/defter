@@ -9,9 +9,10 @@
   const KEY = 'yaprak-flipbook-' + (D.id || 'x');
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+  if (saved.ahenkSteps === 16) delete saved.ahenkSteps;
   const settings = Object.assign({
     board: false, theme: 'atolye', volume: 1, sfx: 0.6, leaves: true, coverColor: '', flipStyle: 'curl', flipSpeed: 1, sound: true, view3d: false, tilt: 30, spin: 0, layout: 'auto',
-    ttsLang: 'tr', ttsEngine: 'web', voiceTr: '', voiceEn: '', rate: 1, follow: true, ahenkSteps: 16, lastPage: 0,
+    ttsLang: 'tr', ttsEngine: 'web', voiceTr: '', voiceEn: '', rate: 1, follow: true, ahenkSteps: 0, sentGap: 0.1, commaGap: 0.04, lastPage: 0,
   }, D.settings || {}, saved);
   settings.ttsEngine = D.ahenk ? 'ahenk' : 'web';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} };

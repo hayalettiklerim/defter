@@ -24,7 +24,7 @@ const DEFAULTS = {
   theme: 'atolye', paper: 'plain', cover: true, coverColor: '', volume: 1, sfx: 0.6, leaves: true,
   flipStyle: 'curl', flipSpeed: 1, sound: true, layout: 'auto', view3d: false, tilt: 30, spin: 0,
   fontFamily: 'serif', fontSize: 19, lineHeight: 1.6,
-  ttsLang: 'tr', ttsEngine: 'ahenk', voiceTr: '', voiceEn: '', rate: 1, sentGap: 0.1, commaGap: 0.04, ahenkSteps: 16, follow: true,
+  ttsLang: 'tr', ttsEngine: 'ahenk', voiceTr: '', voiceEn: '', rate: 1, sentGap: 0.1, commaGap: 0.04, ahenkSteps: 0, follow: true,
 };
 
 /* ---------- kâğıt sesi (dosyasız, WebAudio ile üretilir) ---------- */
@@ -61,7 +61,8 @@ const App = {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('yaprak-settings') || '{}')); } catch {}
     if ((this.settings.v || 0) < 2) this.settings.ttsEngine = 'ahenk';
     if ((this.settings.v || 0) < 3) { this.settings.theme = 'atolye'; this.settings.cover = true; }
-    this.settings.v = 3; this.save();
+    if ((this.settings.v || 0) < 4 && this.settings.ahenkSteps === 16) this.settings.ahenkSteps = 0;
+    this.settings.v = 4; this.save();
     this.reader = new Reader(this);
     this.book = new Book($('#stage'), {
       createPage: (i) => this.createPage(i),

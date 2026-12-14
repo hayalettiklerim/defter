@@ -99,10 +99,24 @@ Seslendirme hızı için Ayarlar'da **Kalite** seçeneği var: *En iyi (16 adım
 
 Depoya tüm klasörü yükle ve **Settings → Pages → Branch: main / root** seç. Uygulama `https://kullaniciadi.github.io/depoadi/` adresinden açılır. `coi-serviceworker.js` sayesinde Ahenk orada da çok çekirdekli çalışır (ilk açılışta sayfa bir kez kendini yeniler).
 
+## Telefona uygulama olarak yükleme
+
+Yaprak'ı GitHub Pages bağlantısından açıp **Kitaplık → Telefona yükle** düğmesine bas (üst çubuktaki telefon simgesi de aynı işi yapar).
+
+- **Android (Chrome, Edge, Samsung):** Yükleme penceresi açılır → *Yükle*. Tarayıcı pencereyi açmazsa düğme adımları gösterir: ⋮ menü → *Uygulamayı yükle / Ana ekrana ekle*.
+- **iPhone / iPad (Safari):** Paylaş ⬆︎ → *Ana Ekrana Ekle* → *Ekle*.
+- **Bilgisayar (Chrome/Edge):** Adres çubuğundaki yükle simgesi.
+
+Ana ekrandaki **Yaprak** simgesine basınca uygulama tarayıcı çubukları olmadan, tam ekran açılır. Uygulama dosyaları cihaza kaydedilir, internet olmadan da açılır. Ahenk ses modeli ilk sesli okumada bir kez indirilir (yaklaşık 25 MB), sonra internetsiz de okur. GitHub'a yeni sürüm yüklediğinde uygulama bir sonraki açılışta kendini günceller.
+
+Dosyalar: `manifest.webmanifest`, `ikonlar/`, `js/yukle.js`; önbellek `coi-serviceworker.js` içinde (sürümünü `araclar/paketle.py` günceller — dosya değiştirdikten sonra çalıştır).
+
 ## Klasör yapısı
 
 ```
 index.html            uygulama
+manifest.webmanifest  telefona yükleme bilgisi (ad, simge, renk)
+ikonlar/              uygulama simgeleri
 css/style.css         tasarım ve 5 tema
 js/                   uygulama kodu (kitaplık, sayfa motoru, seslendirme, notlar, dışa aktarma)
 araclar/paketle.py    dışa aktarma kaynaklarını yeniler

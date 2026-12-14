@@ -110,8 +110,9 @@ class AhenkClient {
   say(text, { steps = 16, speed = 1 } = {}) {
     const run = async () => {
       await this.init();
-      const id = this.id++;
-      return new Promise((res, rej) => { this.reqs.set(id, { res, rej }); this.w.postMessage({ type: 'say', id, text, style: 'neutral', steps, speed, seed: 0 }); });
+      const id = this.id++, st = typeof steps === 'function' ? steps() : steps, t = performance.now();
+      return new Promise((res, rej) => { this.reqs.set(id, { res, rej }); this.w.postMessage({ type: 'say', id, text, style: 'neutral', steps: st, speed, seed: 0 }); })
+        .then((d) => { if (d && typeof d === 'object') { d.ms = performance.now() - t; d.steps = st; } return d; });
     };
     const p = this.q.then(run, run);
     this.q = p.catch(() => {});
@@ -230,8 +231,7 @@ class Reader {
         words.push(w); chars += w.t.length + 1;
         const sentEnd = /[.!?…:;]["'”’»)\]]*$/.test(w.t) || w.end;
         // virgülde de böl: modelin virgüldeki uzun duraklaması kırpılır, yerine kısa bekleme gelir
-        const comma = (this.s.commaGap ?? 0.04) < 0.3 && /[,]["'”’»)\]]*$/.test(w.t) && chars > 10 && i + 1 < arr.length;
-        if ((sentEnd && chars > 14) || comma || chars > maxChars || (w.end && words.length > 0)) { this.cur = { p, i: i + 1 }; return mk(); }
+        if ((sentEnd && chars > 14) || chars > maxChars || (w.end && words.length > 0)) { this.cur = { p, i: i + 1 }; return mk(); }
       }
       this.cur = { p: p + 1, i: 0 };
       if (words.length && chars > maxChars * 0.5) return mk();
@@ -282,43 +282,90 @@ class Reader {
   }
 
   /* --- Ahenk --- */
+  // Ahenk kalite adımı: 0 = otomatik (cihazın hızına göre 4–16 arası ayarlanır)
+  ahenkStepsNow() {
+    const want = Number(this.s.ahenkSteps) || 0;
+    if (want) return want;
+    if (!this._autoSteps) this._autoSteps = 12;
+    return this._autoSteps;
+  }
+  adaptSteps(d) {
+    if (Number(this.s.ahenkSteps) || !d || !d.ms || !d.audio) return;
+    const dur = d.audio.length / d.sampleRate; if (dur < 0.4) return;
+    const rtf = d.ms / 1000 / dur;                      // 1'den büyükse seslendirme konuşmadan yavaş
+    this._rtf = this._rtf ? this._rtf * 0.5 + rtf * 0.5 : rtf;
+    const ladder = [4, 6, 8, 10, 12, 16];
+    let i = ladder.indexOf(this._autoSteps); if (i < 0) i = 4;
+    if (this._rtf > 0.9 && i > 0) {
+      const ni = this._rtf > 1.6 ? Math.max(0, i - 2) : i - 1;
+      this._autoSteps = ladder[ni]; this._rtf *= ladder[ni] / ladder[i];
+      if (!this._toldSlow) { this._toldSlow = true; this.app.toast('Bu cihazda Ahenk biraz yavaş; beklemeler olmasın diye ses kalitesi otomatik ayarlandı.', 4500); }
+    } else if (this._rtf < 0.45 && i < ladder.length - 1) {
+      this._autoSteps = ladder[i + 1]; this._rtf *= ladder[i + 1] / ladder[i];
+    }
+  }
   async loopAhenk(sess) {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (this.ctx.state === 'suspended') await this.ctx.resume();
-    const opt = { steps: Number(this.s.ahenkSteps) || 16, speed: clamp(this.s.rate, 0.7, 1.4) };
-    const synth = (ch) => this.ahenk.say(ch.text, opt).then((d) => ({ ch, d }));
-    let ch = await this.nextChunk(260);
+    const speed = clamp(this.s.rate, 0.7, 1.4);
+    const synth = (ch) => this.ahenk.say(ch.text, { steps: () => this.ahenkStepsNow(), speed }).then((d) => { this.adaptSteps(d); return { ch, d }; });
+    // birkaç cümleyi önceden hazırla: sıradaki cümle okunurken arkadakiler seslendirilir
+    const LOOK = 3, q = []; let ended = false;
+    const fill = async () => {
+      while (!ended && q.length < LOOK && sess === this.session) {
+        const c = await this.nextChunk(260);
+        if (sess !== this.session) return;
+        if (!c) { ended = true; break; }
+        const pr = synth(c); pr.catch(() => {}); q.push({ ch: c, pr });
+      }
+    };
+    await fill();
     if (sess !== this.session) return;
-    if (!ch) { this.finish(); return; }
-    this.app.markSentence(ch.words); this.hl(ch.words[0]);
-    let cur = synth(ch);
-    while (sess === this.session) {
-      this.setState('playing', 'Ahenk seslendiriyor…');
+    if (!q.length) { this.finish(); return; }
+    while (sess === this.session && q.length) {
+      const { ch, pr } = q.shift();
+      this.app.markSentence(ch.words); this.hl(ch.words[0]);
+      this.setState(this.state === 'paused' ? 'paused' : 'playing', 'Ahenk seslendiriyor…');
       let r;
-      try { r = await cur; } catch (e) {
+      try { r = await pr; } catch (e) {
         if (sess !== this.session) return;
         this.app.toast('Ahenk hata verdi, tarayıcı sesine geçiliyor.', 5000);
         this._forceWeb = true; const g = ch.words[0].g; this.start(g, this.endG); return;
       }
       if (sess !== this.session) return;
-      const nch = await this.nextChunk(260);
-      const nxt = nch ? synth(nch) : null;
-      if (nxt) nxt.catch(() => {});
+      fill();
       this.setState(this.state === 'paused' ? 'paused' : 'playing', 'Ahenk');
       await this.play(r, sess);
       if (sess !== this.session) return;
-      const gap = /[.!?…]["'”’»)\]]*$/.test(ch.text) ? Math.max(0, Number(this.s.sentGap ?? 0.1)) : (Number(this.s.commaGap ?? 0.04) >= 0.3 ? 0.05 : Math.max(0, Number(this.s.commaGap ?? 0.04)));
-      if (gap > 0.01) await new Promise((r2) => setTimeout(r2, gap * 1000 / clamp(this.s.rate, 0.7, 1.4)));
-      if (sess !== this.session) return;
       if (this._timeUp) { this.finish('Seçtiğin süre doldu, okuma durdu.'); return; }
-      if (!nxt) { this.finish(); return; }
-      ch = nch; cur = nxt;
-      this.app.markSentence(ch.words); this.hl(ch.words[0]);
+      await fill();
+      if (sess !== this.session) return;
+      if (!q.length) { this.finish(); return; }
+      const gap = /[.!?…]["'”’»)\]]*$/.test(ch.text) ? Math.max(0, Number(this.s.sentGap ?? 0.1)) : 0.04;
+      if (gap > 0.01) await new Promise((r2) => setTimeout(r2, gap * 1000 / speed));
     }
+  }
+  // cümle içindeki uzun sessizlikleri (virgül, iki nokta vb.) kısalt
+  squeeze(a, sr, maxSil) {
+    const fr = Math.max(1, Math.round(sr * 0.01)), n = Math.floor(a.length / fr), keep = Math.max(1, Math.round(maxSil / 0.01));
+    const sil = new Uint8Array(n);
+    for (let f = 0; f < n; f++) { let m = 0; for (let k = f * fr, e = k + fr; k < e; k++) { const v = a[k] < 0 ? -a[k] : a[k]; if (v > m) m = v; } sil[f] = m < 0.012 ? 1 : 0; }
+    const out = new Float32Array(a.length); let o = 0, f = 0;
+    while (f < n) {
+      if (!sil[f]) { out.set(a.subarray(f * fr, f * fr + fr), o); o += fr; f++; continue; }
+      let e = f; while (e < n && sil[e]) e++;
+      const len = e - f;
+      if (len <= keep || f === 0 || e === n) { out.set(a.subarray(f * fr, e * fr), o); o += (e - f) * fr; }
+      else { const h = Math.floor(keep / 2); out.set(a.subarray(f * fr, (f + h) * fr), o); o += h * fr; out.set(a.subarray((e - (keep - h)) * fr, e * fr), o); o += (keep - h) * fr; }
+      f = e;
+    }
+    out.set(a.subarray(n * fr), o); o += a.length - n * fr;
+    return out.subarray(0, o);
   }
   play({ ch, d }, sess) {
     return new Promise((res) => {
-      const ctx = this.ctx, a = d.audio, sr = d.sampleRate;
+      const ctx = this.ctx, sr = d.sampleRate, cg = Number(this.s.commaGap ?? 0.04);
+      const a = cg < 0.3 ? this.squeeze(d.audio, sr, cg + 0.1) : d.audio;
       const buf = ctx.createBuffer(1, a.length, sr); buf.copyToChannel(a, 0);
       const src = ctx.createBufferSource(); src.buffer = buf; src.connect(this.out());
       let s0 = 0, s1 = a.length - 1; const thr = 0.015;

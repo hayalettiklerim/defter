@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#3e2817">
+<meta name="theme-color" content="#1f5a3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikonlar/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yaprak">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Yaprak — Sesli Defter Okuyucu</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e0a04a'/%3E%3Cpath d='M14 18c8-3 13-2 18 2v28c-5-4-10-5-18-2zM50 18c-8-3-13-2-18 2v28c5-4 10-5 18-2z' fill='%23fff8ea' stroke='%232a1708' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/fonts.css">
@@ -52,6 +58,7 @@
   <symbol id="i-reader" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M8.5 10.5h7M8.5 14h4.5"/></symbol>
   <symbol id="i-head" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10.5 18.5h3"/></symbol>
 </svg>
 
 <header class="topbar">
@@ -65,6 +72,7 @@
     <button id="btnExport" class="tb-btn reader-only hidden" title="Flipbook olarak dışa aktar"><svg class="i"><use href="#i-down"/></svg><span>Dışa aktar</span></button>
     <button id="btnSearch" class="tb-btn reader-only hidden" title="Belgede ara (Ctrl+F)"><svg class="i"><use href="#i-search"/></svg><span>Ara</span></button>
     <button id="btnNotes" class="tb-btn reader-only hidden" title="Notlar"><svg class="i"><use href="#i-note"/></svg><span>Notlar</span></button>
+    <button id="btnInstallTop" class="tb-btn install-top hidden" title="Telefona / bilgisayara uygulama olarak yükle"><svg class="i"><use href="#i-phone"/></svg><span>Yükle</span></button>
     <button id="btnSettings" class="tb-btn" title="Ayarlar"><svg class="i"><use href="#i-gear"/></svg><span>Ayarlar</span></button>
   </div>
 </header>
@@ -83,6 +91,7 @@
         </label>
         <button id="btnWrite" class="btn"><svg class="i"><use href="#i-pen"/></svg>Kendi defterini yaz</button>
         <button id="btnSample" class="btn">Örnek defter</button>
+        <button id="btnInstall" class="btn install-btn hidden"><svg class="i"><use href="#i-phone"/></svg>Telefona yükle</button>
         <input id="libSearch" class="search-input" type="search" placeholder="Kitaplıkta ara…">
       </div>
     </div>
@@ -207,7 +216,7 @@
         <div class="ahenk-box" id="ahenkBox">
           <div class="st"><span id="ahenkDot" class="dot"></span><span id="ahenkState">Ahenk henüz yüklenmedi</span></div>
           <div class="bar"><i id="ahenkBar"></i></div>
-          <div class="row"><label>Kalite</label><select id="ahenkSteps"><option value="16">En iyi (16 adım)</option><option value="8">Hızlı (8 adım)</option><option value="4">Çok hızlı (4 adım)</option></select></div>
+          <div class="row"><label>Kalite</label><select id="ahenkSteps"><option value="0">Otomatik (cihaza göre)</option><option value="16">En iyi (16 adım)</option><option value="8">Hızlı (8 adım)</option><option value="4">Çok hızlı (4 adım)</option></select></div>
           <div class="row"><button id="btnAhenkLoad" class="btn small">Ahenk'i hazırla</button><button id="btnAhenkTest" class="btn small"><svg class="i"><use href="#i-vol"/></svg>Dene</button></div>
           <p class="hint" id="ahenkHint">Ahenk, açık kaynak Türkçe ses modelidir (Özgür Güler, CC BY 4.0). Tamamen bu cihazda çalışır.</p>
         </div>
@@ -383,5 +392,13 @@
 <script src="js/audiobook.js"></script>
 <script src="js/editor.js"></script>
 <script src="js/app.js"></script>
+<script src="js/yukle.js"></script>
+<div id="installModal" class="modal" role="dialog" aria-modal="true">
+  <div class="modal-card install-card">
+    <div class="ins-head"><img src="ikonlar/ikon-192.png" alt="" width="56" height="56"><div><h3>Yaprak'ı telefona yükle</h3><p>Ana ekranda simgesi olur; simgeye basınca uygulama gibi tam ekran açılır, internet olmadan da çalışır.</p></div></div>
+    <div id="insSteps"></div>
+    <div class="modal-actions"><button id="insClose" class="btn primary">Tamam</button></div>
+  </div>
+</div>
 </body>
 </html>

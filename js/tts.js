@@ -229,7 +229,9 @@ class Reader {
         if (this.endG != null && w.g > this.endG) { this.cur = { p: doc.pageCount, i: 0 }; return words.length ? mk() : null; }
         words.push(w); chars += w.t.length + 1;
         const sentEnd = /[.!?…:;]["'”’»)\]]*$/.test(w.t) || w.end;
-        if ((sentEnd && chars > 14) || chars > maxChars || (w.end && words.length > 0)) { this.cur = { p, i: i + 1 }; return mk(); }
+        // virgülde de böl: modelin virgüldeki uzun duraklaması kırpılır, yerine kısa bekleme gelir
+        const comma = (this.s.commaGap ?? 0.04) < 0.3 && /[,]["'”’»)\]]*$/.test(w.t) && chars > 10 && i + 1 < arr.length;
+        if ((sentEnd && chars > 14) || comma || chars > maxChars || (w.end && words.length > 0)) { this.cur = { p, i: i + 1 }; return mk(); }
       }
       this.cur = { p: p + 1, i: 0 };
       if (words.length && chars > maxChars * 0.5) return mk();
@@ -305,7 +307,7 @@ class Reader {
       this.setState(this.state === 'paused' ? 'paused' : 'playing', 'Ahenk');
       await this.play(r, sess);
       if (sess !== this.session) return;
-      const gap = Math.max(0, Number(this.s.sentGap ?? 0.1)) * (/[.!?…]["'”’»)\]]*$/.test(ch.text) ? 1 : 0.5);
+      const gap = /[.!?…]["'”’»)\]]*$/.test(ch.text) ? Math.max(0, Number(this.s.sentGap ?? 0.1)) : (Number(this.s.commaGap ?? 0.04) >= 0.3 ? 0.05 : Math.max(0, Number(this.s.commaGap ?? 0.04)));
       if (gap > 0.01) await new Promise((r2) => setTimeout(r2, gap * 1000 / clamp(this.s.rate, 0.7, 1.4)));
       if (sess !== this.session) return;
       if (this._timeUp) { this.finish('Seçtiğin süre doldu, okuma durdu.'); return; }

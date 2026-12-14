@@ -24,7 +24,7 @@ const DEFAULTS = {
   theme: 'atolye', paper: 'plain', cover: true, coverColor: '', volume: 1, sfx: 0.6, leaves: true,
   flipStyle: 'curl', flipSpeed: 1, sound: true, layout: 'auto', view3d: false, tilt: 30, spin: 0,
   fontFamily: 'serif', fontSize: 19, lineHeight: 1.6,
-  ttsLang: 'tr', ttsEngine: 'ahenk', voiceTr: '', voiceEn: '', rate: 1, sentGap: 0.1, ahenkSteps: 16, follow: true,
+  ttsLang: 'tr', ttsEngine: 'ahenk', voiceTr: '', voiceEn: '', rate: 1, sentGap: 0.1, commaGap: 0.04, ahenkSteps: 16, follow: true,
 };
 
 /* ---------- kâğıt sesi (dosyasız, WebAudio ile üretilir) ---------- */
@@ -246,7 +246,8 @@ const App = {
     }
     $('#erTop .er-pct').textContent = `%${pct}`;
     $('#erBottom .er-pos').textContent = vis.length > 1 ? `Sayfa ${p + 1}-${pLast + 1} / ${doc.pageCount}` : `Sayfa ${p + 1} / ${doc.pageCount}`;
-    $('#erBottom .er-left').textContent = `${ch ? 'Bölümde ' + this.fmtMin(leftCh) + ' · ' : ''}Kitapta ${this.fmtMin(leftBook)} kaldı`;
+    $('#erBottom .er-left').textContent = innerWidth < 560 ? `${ch ? 'Bölüm ' + this.fmtMin(leftCh) + ' · ' : ''}Kitap ${this.fmtMin(leftBook)}` : `${ch ? 'Bölümde ' + this.fmtMin(leftCh) + ' · ' : ''}Kitapta ${this.fmtMin(leftBook)} kaldı`;
+    if (innerWidth < 560 && vis.length < 2) $('#erBottom .er-pos').textContent = `${p + 1} / ${doc.pageCount}`;
     $('#erProg i').style.width = pct + '%';
   },
 
@@ -601,6 +602,7 @@ const App = {
     $$('.view').forEach((v) => v.classList.remove('active')); $('#libraryView').classList.add('active');
     this.toggleDraw(false); $('#thumbs').classList.remove('open');
     $$('.reader-only').forEach((b) => b.classList.add('hidden'));
+    document.body.classList.add('lib-open');
     $('#docTitle').textContent = '';
     this.renderLibrary();
   },
@@ -614,6 +616,7 @@ const App = {
     if (this.doc) this.doc.destroy();
     $$('.view').forEach((v) => v.classList.remove('active')); $('#readerView').classList.add('active');
     $$('.reader-only').forEach((b) => b.classList.remove('hidden'));
+    document.body.classList.remove('lib-open');
     $$('.flow-only').forEach((b) => b.classList.toggle('hidden', meta.kind === 'pdf'));
     requestAnimationFrame(() => this.desk && this.desk.draw());
     $('#docTitle').textContent = meta.name;
@@ -849,6 +852,7 @@ const App = {
     const reading = this.reader.state !== 'stopped';
     this.popDur = this.popDur || 'none';
     const rates = [0.75, 0.9, 1, 1.15, 1.3, 1.5];
+    const cgaps = [[0, 'Yok'], [0.04, 'Çok kısa'], [0.15, 'Kısa'], [0.5, 'Doğal']];
     const gaps = [[0, 'Yok'], [0.1, 'Çok kısa'], [0.3, 'Kısa'], [0.6, 'Normal']];
     const durs = [['none', 'Sınırsız'], ['page', 'Bu sayfa'], ['chapter', 'Bu bölüm'], ['5', '5 dk'], ['10', '10 dk'], ['15', '15 dk'], ['30', '30 dk']];
     const items = [];
@@ -861,6 +865,7 @@ const App = {
       ${info.range ? '' : `<div class="pop-lbl">Süre</div><div class="pop-chips">${durs.map(([v, t]) => `<button data-a="dur" data-v="${v}" class="${v === this.popDur ? 'on' : ''}">${t}</button>`).join('')}</div>`}
       <div class="pop-lbl">Okuma hızı</div><div class="pop-chips">${rates.map((r) => `<button data-a="rate" data-v="${r}" class="${Math.abs(r - this.settings.rate) < 0.01 ? 'on' : ''}">${r}×</button>`).join('')}</div>
       <div class="pop-lbl">Cümle arası bekleme</div><div class="pop-chips">${gaps.map(([v, t]) => `<button data-a="gap" data-v="${v}" class="${Math.abs(v - (this.settings.sentGap ?? 0.1)) < 0.01 ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="pop-lbl">Virgül sonrası bekleme</div><div class="pop-chips">${cgaps.map(([v, t]) => `<button data-a="cgap" data-v="${v}" class="${Math.abs(v - (this.settings.commaGap ?? 0.04)) < 0.01 ? 'on' : ''}">${t}</button>`).join('')}</div>
       <div class="pop-sep"></div>` +
       items.map(([a, t, i]) => `<button data-a="${a}"><svg class="i"><use href="#${i}"/></svg>${t}</button>`).join('');
     $('.ptitle', pop).textContent = '“' + short + '”';
@@ -869,6 +874,7 @@ const App = {
       const b = ev.target.closest('button'); if (!b || b.disabled) return;
       const a = b.dataset.a;
       if (a === 'dur') { this.popDur = b.dataset.v; $$('[data-a=dur]', pop).forEach((x) => x.classList.toggle('on', x === b)); return; }
+      if (a === 'cgap') { this.settings.commaGap = +b.dataset.v; this.save(); $$('[data-a=cgap]', pop).forEach((x) => x.classList.toggle('on', x === b)); return; }
       if (a === 'gap') { this.settings.sentGap = +b.dataset.v; this.save(); $$('[data-a=gap]', pop).forEach((x) => x.classList.toggle('on', x === b)); return; }
       if (a === 'rate') {
         this.settings.rate = +b.dataset.v; this.save(); this.syncSettingsUI();

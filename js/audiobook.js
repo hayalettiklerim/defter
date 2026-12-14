@@ -93,7 +93,8 @@ const AudioBook = (() => {
     for (const w of words) {
       cur.push(w); chars += w.t.length + 1;
       const sent = /[.!?…:;]["'”’»)\]]*$/.test(w.t);
-      if ((sent && chars > 14) || chars > 260 || w.end) { out.push({ words: cur, para: !!w.end, head: !!(w.end && w.br && cur.length < 14) }); cur = []; chars = 0; }
+      const comma = !sent && !w.end && /,["'”’»)\]]*$/.test(w.t) && chars > 10;
+      if ((sent && chars > 14) || comma || chars > 260 || w.end) { out.push({ words: cur, para: !!w.end, comma, head: !!(w.end && w.br && cur.length < 14) }); cur = []; chars = 0; }
     }
     if (cur.length) out.push({ words: cur, para: true });
     return out.map((c) => ({ ...c, text: c.words.map((w) => w.t).join(' ') }));
@@ -254,7 +255,7 @@ const AudioBook = (() => {
         const tot = wts.reduce((x, y) => x + y, 0); let acc = 0;
         part.words.forEach((w, i) => { out.timeline.push({ g: w.g, t: t0w + ((t1w - t0w) * acc) / tot, s0: part.words[0].g, s1: part.words[part.words.length - 1].g }); acc += wts[i]; });
         push(a.subarray(c0, c1));
-        silence(part.head ? opts.paraPause * 1.4 : part.para ? opts.paraPause : opts.sentPause);
+        silence(part.head ? opts.paraPause * 1.4 : part.para ? opts.paraPause : part.comma ? opts.commaPause : opts.sentPause);
         done += part.text.length;
         const el = (performance.now() - t0) / 1000, rem = (el / done) * (total - done);
         onProg(done / total, `Seslendiriliyor: ${Math.round((done / total) * 100)}% · ${ci + 1}/${chs.length}. bölüm · kalan ~${App.fmtMin(rem / 60)}`);
@@ -456,6 +457,7 @@ const AudioBook = (() => {
     $a('#abFormat').onchange = sync;
     $a('#abSpeed').oninput = (e) => { $a('#abSpeedV').textContent = (+e.target.value).toFixed(2) + '×'; };
     $a('#abSent').oninput = (e) => { $a('#abSentV').textContent = (+e.target.value).toFixed(2) + ' sn'; };
+    $a('#abComma').oninput = (e) => { $a('#abCommaV').textContent = (+e.target.value).toFixed(2) + ' sn'; };
     $a('#abPara').oninput = (e) => { $a('#abParaV').textContent = (+e.target.value).toFixed(1) + ' sn'; };
     $a('#abMusicVol').oninput = (e) => { $a('#abMusicVolV').textContent = Math.round(e.target.value * 100) + '%'; };
     $a('#abCancel').onclick = () => { if (busy) { cancelled = true; } else m.classList.remove('open'); };
@@ -471,7 +473,7 @@ const AudioBook = (() => {
       picked: [...document.querySelectorAll('#abChapters input:checked')].map((i) => +i.value),
       from: +$a('#abFrom').value, to: +$a('#abTo').value,
       format: $a('#abFormat').value, steps: +$a('#abSteps').value, speed: +$a('#abSpeed').value,
-      sentPause: +$a('#abSent').value, paraPause: +$a('#abPara').value,
+      sentPause: +$a('#abSent').value, commaPause: +$a('#abComma').value, paraPause: +$a('#abPara').value,
       music: $a('#abMusic').value, musicVol: +$a('#abMusicVol').value * 0.25,
       res: +$a('#abRes').value, layout: $a('#abLayout').value,
     };

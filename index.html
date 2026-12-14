@@ -15,7 +15,7 @@
 </script>
 <script src="coi-serviceworker.js"></script>
 </head>
-<body data-theme="atolye">
+<body data-theme="atolye" class="lib-open">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 19V5a1 1 0 0 1 1-1h3v15H5a1 1 0 0 1-1-1zM8 4h3v15H8zM13.5 5.2l2.9-.8 3.6 13.9-2.9.8z"/></symbol>
@@ -59,12 +59,12 @@
   <div class="brand"><span class="logo"><svg class="i"><use href="#i-book"/></svg></span>Yaprak <small>Sesli Defter</small></div>
   <div id="docTitle" class="doc-title"></div>
   <div class="tb-right">
-    <button id="btnEreader" class="tb-btn reader-only" title="Okuma modu (okuma tableti görünümü)"><svg class="i"><use href="#i-reader"/></svg><span>Okuma modu</span></button>
-    <button id="btnFullTop" class="tb-btn reader-only" title="Tam ekran (F)"></button>
-    <button id="btnEditDoc" class="tb-btn reader-only flow-only" title="Bu defteri düzenle"><svg class="i"><use href="#i-edit"/></svg><span>Düzenle</span></button>
-    <button id="btnExport" class="tb-btn reader-only" title="Flipbook olarak dışa aktar"><svg class="i"><use href="#i-down"/></svg><span>Dışa aktar</span></button>
-    <button id="btnSearch" class="tb-btn reader-only" title="Belgede ara (Ctrl+F)"><svg class="i"><use href="#i-search"/></svg><span>Ara</span></button>
-    <button id="btnNotes" class="tb-btn reader-only" title="Notlar"><svg class="i"><use href="#i-note"/></svg><span>Notlar</span></button>
+    <button id="btnEreader" class="tb-btn reader-only hidden" title="Okuma modu (okuma tableti görünümü)"><svg class="i"><use href="#i-reader"/></svg><span>Okuma modu</span></button>
+    <button id="btnFullTop" class="tb-btn reader-only hidden" title="Tam ekran (F)"></button>
+    <button id="btnEditDoc" class="tb-btn reader-only hidden flow-only" title="Bu defteri düzenle"><svg class="i"><use href="#i-edit"/></svg><span>Düzenle</span></button>
+    <button id="btnExport" class="tb-btn reader-only hidden" title="Flipbook olarak dışa aktar"><svg class="i"><use href="#i-down"/></svg><span>Dışa aktar</span></button>
+    <button id="btnSearch" class="tb-btn reader-only hidden" title="Belgede ara (Ctrl+F)"><svg class="i"><use href="#i-search"/></svg><span>Ara</span></button>
+    <button id="btnNotes" class="tb-btn reader-only hidden" title="Notlar"><svg class="i"><use href="#i-note"/></svg><span>Notlar</span></button>
     <button id="btnSettings" class="tb-btn" title="Ayarlar"><svg class="i"><use href="#i-gear"/></svg><span>Ayarlar</span></button>
   </div>
 </header>
@@ -351,6 +351,7 @@
     <h4 class="ab-h">Okuma</h4>
     <div class="row"><label>Okuma hızı</label><input id="abSpeed" type="range" min="0.75" max="1.35" step="0.05"><span id="abSpeedV" class="val">1.00×</span></div>
     <div class="row"><label>Cümleler arası duraklama</label><input id="abSent" type="range" min="0" max="1.5" step="0.05" value="0.15"><span id="abSentV" class="val">0.15 sn</span></div>
+    <div class="row"><label>Virgül sonrası duraklama</label><input id="abComma" type="range" min="0" max="0.6" step="0.02" value="0.06"><span id="abCommaV" class="val">0.06 sn</span></div>
     <div class="row"><label>Paragraf / başlık sonrası</label><input id="abPara" type="range" min="0" max="3" step="0.1" value="0.5"><span id="abParaV" class="val">0.5 sn</span></div>
     <div class="row"><label>Ses kalitesi</label><select id="abSteps"><option value="16">En iyi (yavaş)</option><option value="8" selected>Dengeli</option><option value="4">Hızlı</option></select></div>
     <div class="row"><label>Arka plan sesi</label><select id="abMusic"><option value="none">Yok</option><option value="pad">Sakin müzik</option><option value="rain">Yağmur</option></select></div>

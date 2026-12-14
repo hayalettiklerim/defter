@@ -171,8 +171,11 @@ class Book {
     }
     const sw = this.stage.clientWidth, sh = this.stage.clientHeight;
     const vw = this.mode === 'double' ? this.W * 2 : this.W;
-    const m = document.body.classList.contains('fs') ? 6 : sw < 600 ? 8 : 30;
-    this.fit = Math.max(0.05, Math.min((sw - 2 * m) / vw, (sh - 2 * m) / this.H));
+    const m = document.body.classList.contains('fs') ? 6 : sw < 600 ? 6 : 30;
+    // deri kapak defterin kenarlarından taşar (sağda lastik bant, üst/alt pay): sığdırırken onu da hesaba kat
+    const cov = this.off > 0 || this.view3d;
+    const bx = cov ? 40 : 0, by = cov ? 28 : 0;
+    this.fit = Math.max(0.05, Math.min((sw - 2 * m) / (vw + bx), (sh - 2 * m) / (this.H + by)));
     if (this.view3d) this.fit *= 0.86;
     this.applyBookTransform();
     this.applyCamera();

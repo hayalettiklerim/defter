@@ -657,7 +657,7 @@ class Reader {
       try {
         if (lang === 'tr' && this.ahenk.usable) { await playBuf(await this.ahenk.say(text, { steps: this.ahenkStepsNow(), speed: clamp(this.s.rate, 0.7, 1.4) })); return; }
         if ((lang === 'de' || lang === 'en') && this.piperOn()) {
-          if (!this.piper.ready(lang)) this.app.toast(`${lang === 'de' ? 'Almanca' : 'İngilizce'} ses ilk kez hazırlanıyor (bir kez, ~18 MB)…`, 4000);
+          if (!this.piper.ready(lang) && !(this._toldPrep || (this._toldPrep = {}))[lang] && (this._toldPrep[lang] = true)) this.app.toast(`${lang === 'de' ? 'Almanca' : 'İngilizce'} ses ilk kez hazırlanıyor (bir kez, ~13 MB)…`, 4000);
           await playBuf(await this.piper.say(text, { lang, speed: clamp(this.s.rate, 0.7, 1.4) })); return;
         }
       } catch (e) { this.app.toast('Ses: ' + (e.message || 'hata')); }

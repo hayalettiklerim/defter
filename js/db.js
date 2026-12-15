@@ -5,7 +5,7 @@ const DB = (() => {
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((resolve, reject) => {
-      const r = indexedDB.open('yaprak-okuyucu', 2);
+      const r = indexedDB.open('yaprak-okuyucu', 3);
       r.onupgradeneeded = () => {
         const db = r.result;
         if (!db.objectStoreNames.contains('docs')) db.createObjectStore('docs', { keyPath: 'id' });
@@ -14,6 +14,7 @@ const DB = (() => {
         if (!db.objectStoreNames.contains('notes')) db.createObjectStore('notes', { keyPath: 'id' }).createIndex('docId', 'docId');
         if (!db.objectStoreNames.contains('ink')) db.createObjectStore('ink', { keyPath: 'id' }).createIndex('docId', 'docId');
         if (!db.objectStoreNames.contains('tabs')) db.createObjectStore('tabs', { keyPath: 'id' }).createIndex('docId', 'docId');
+        if (!db.objectStoreNames.contains('vocab')) db.createObjectStore('vocab', { keyPath: 'id' });
       };
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => reject(r.error);

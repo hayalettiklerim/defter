@@ -58,6 +58,7 @@
   <symbol id="i-reader" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M8.5 10.5h7M8.5 14h4.5"/></symbol>
   <symbol id="i-head" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></symbol>
+  <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/><path d="M6.5 11h6M6.5 14.5h4"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10.5 18.5h3"/></symbol>
@@ -74,6 +75,7 @@
     <button id="btnExport" class="tb-btn reader-only hidden" title="Flipbook olarak dışa aktar"><svg class="i"><use href="#i-down"/></svg><span>Dışa aktar</span></button>
     <button id="btnSearch" class="tb-btn reader-only hidden" title="Belgede ara (Ctrl+F)"><svg class="i"><use href="#i-search"/></svg><span>Ara</span></button>
     <button id="btnNotes" class="tb-btn reader-only hidden" title="Notlar"><svg class="i"><use href="#i-note"/></svg><span>Notlar</span></button>
+    <button class="tb-btn btn-vocab" id="btnVocab" title="Kelime defterim (akıllı tekrar)"><svg class="i"><use href="#i-cards"/></svg><span>Kelimeler</span><i class="vocab-badge hidden">0</i></button>
     <button id="btnInstallTop" class="tb-btn install-top hidden" title="Telefona / bilgisayara uygulama olarak yükle"><svg class="i"><use href="#i-phone"/></svg><span>Yükle</span></button>
     <button id="btnSettings" class="tb-btn" title="Ayarlar"><svg class="i"><use href="#i-gear"/></svg><span>Ayarlar</span></button>
   </div>
@@ -317,6 +319,7 @@
   <div class="pop-row"><span>3 boyutlu görünüm</span><label class="switch"><input id="aa3d" type="checkbox"><span></span></label></div>
   <h4>Okuma modu</h4>
   <div class="vol-row"><span style="white-space:nowrap">Okuma hızım</span><input id="aaWpm" type="range" min="60" max="320" step="10"><b id="aaWpmV" style="min-width:70px">150 k/dk</b></div>
+  <div class="pop-row"><span>Almanca artikel renkleri <small class="art-legend"><b class="art-m">der</b> <b class="art-f">die</b> <b class="art-n">das</b></small></span><label class="switch"><input id="aaArt" type="checkbox"><span></span></label></div>
   <div class="pop-row"><span>Siyah-beyaz (e-mürekkep)</span><label class="switch"><input id="aaGray" type="checkbox"><span></span></label></div>
   <p class="hint" style="margin-top:10px">Yazı boyutu, yazı tipi ve sayfa çeşidi TXT/DOCX belgelerinde geçerlidir; PDF'te yazı boyutu yakınlaştırma yapar.</p>
 </div>
@@ -413,6 +416,27 @@
 <script src="js/app.js"></script>
 <script src="js/yukle.js"></script>
 <script src="js/ocr.js"></script>
+<script src="js/kelime.js"></script>
+<section id="vocabView" aria-label="Kelime defterim">
+  <div class="vc-head">
+    <button id="vcClose" class="icon-btn" title="Kapat">✕</button>
+    <h2>📇 Kelime Defterim</h2>
+    <div id="vcStats" class="vc-stats"></div>
+  </div>
+  <div class="vc-tabs chips"><button data-t="tekrar">🔁 Tekrar et</button><button data-t="artikel">🎯 der · die · das</button><button data-t="liste">📋 Liste</button></div>
+  <div id="vcBody" class="vc-body"></div>
+</section>
+<div id="vocabEdit" class="modal">
+  <div class="modal-card">
+    <h3>Kelime</h3>
+    <div class="row"><label>Dil</label><div class="seg" id="veLang"><button data-v="de">Deutsch</button><button data-v="en">English</button></div></div>
+    <div class="row"><label>Kelime</label><input id="veW" class="ve-in"><button id="veLook" class="btn" title="Sözlükte ara">🔎</button></div>
+    <div class="row" id="veGRow"><label>Artikel</label><div class="seg" id="veG"><button data-v="m" class="art-btn-m">der</button><button data-v="f" class="art-btn-f">die</button><button data-v="n" class="art-btn-n">das</button><button data-v="p" class="art-btn-f">die (çoğul)</button><button data-v="">—</button></div></div>
+    <div class="row"><label>Anlamı</label><input id="veT" class="ve-in" placeholder="Türkçesi"></div>
+    <div class="row"><label>Örnek cümle</label><input id="veEx" class="ve-in" placeholder="isteğe bağlı"></div>
+    <div class="modal-actions"><span class="spacer"></span><button id="veCancel" class="btn">Vazgeç</button><button id="veSave" class="btn primary">Kaydet</button></div>
+  </div>
+</div>
 <div id="ocrModal" class="modal">
   <div class="modal-card wide ocr-card">
     <div class="ocr-head"><h3>📷 Fotoğraftan metin</h3><button id="ocrX" class="icon-btn" title="Kapat">✕</button></div>

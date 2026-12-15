@@ -24,7 +24,7 @@ const DEFAULTS = {
   theme: 'atolye', paper: 'plain', cover: true, coverColor: '', volume: 1, sfx: 0.6, leaves: true,
   flipStyle: 'curl', flipSpeed: 1, sound: true, layout: 'auto', view3d: false, tilt: 30, spin: 0,
   fontFamily: 'serif', fontSize: 19, lineHeight: 1.6,
-  ttsLang: 'auto', ttsEngine: 'ahenk', foreignVoice: 'piper', voiceTr: '', voiceEn: '', voiceDe: '', rate: 1, sentGap: 0.1, commaGap: 0.04, ahenkSteps: 0, follow: true,
+  ttsLang: 'auto', ttsEngine: 'ahenk', foreignVoice: 'piper', artColors: true, voiceTr: '', voiceEn: '', voiceDe: '', rate: 1, sentGap: 0.1, commaGap: 0.04, ahenkSteps: 0, follow: true,
 };
 
 /* ---------- kâğıt sesi (dosyasız, WebAudio ile üretilir) ---------- */
@@ -103,6 +103,7 @@ const App = {
     $('#btnEreader').onclick = () => this.setEreader(!this.settings.ereader);
     $('#aaWpm').oninput = (e) => { this.settings.wpm = +e.target.value; $('#aaWpmV').textContent = this.settings.wpm + ' k/dk'; this.updateEr(); };
     $('#aaWpm').onchange = () => this.save();
+    $('#aaArt').onchange = (e) => { this.settings.artColors = e.target.checked; this.save(); this.redecorateAll(); };
     $('#aaGray').onchange = (e) => { this.settings.erGray = e.target.checked; this.save(); document.body.classList.toggle('er-gray', this.settings.erGray); };
     document.body.classList.toggle('ereader', !!this.settings.ereader); document.body.classList.toggle('er-gray', !!this.settings.erGray);
     $('#btnEreader').classList.toggle('on', !!this.settings.ereader);
@@ -485,7 +486,7 @@ const App = {
   },
   syncPops() {
     const s = this.settings;
-    $('#aaWpm').value = s.wpm; $('#aaWpmV').textContent = s.wpm + ' k/dk'; $('#aaGray').checked = !!s.erGray;
+    $('#aaWpm').value = s.wpm; $('#aaWpmV').textContent = s.wpm + ' k/dk'; $('#aaGray').checked = !!s.erGray; $('#aaArt').checked = s.artColors !== false;
     $('#volRange').value = s.volume; $('#volVal').textContent = Math.round(s.volume * 100) + '%';
     $('#sfxRange').value = s.sound ? s.sfx : 0; $('#sfxVal').textContent = Math.round((s.sound ? s.sfx : 0) * 100) + '%';
     $('#aaSize').textContent = this.doc && this.doc.kind === 'pdf' ? Math.round(this.book.zoom * 100) + '%' : s.fontSize;
@@ -727,6 +728,41 @@ const App = {
     if (this.sentRange) for (const s of this.spansIn(el, this.sentRange[0], this.sentRange[1])) { s.classList.add('reading-sent'); this.sentSpans.push(s); }
     if (this.readG != null) { const s = this.spansIn(el, this.readG, this.readG)[0]; if (s) { s.classList.add('reading'); this._readSpan = s; } }
     if (this.found) for (const s of el._spans || []) if (this.matches(s.textContent)) s.classList.add('found');
+    this.colorArticles(el);
+  },
+  // Almanca artikelleri ve isimleri renklendir: der mavi, die kırmızı, das yeşil
+  colorArticles(el) {
+    const spans = el._spans || el.querySelectorAll('.w');
+    for (const s of el.querySelectorAll('.w.art-m, .w.art-f, .w.art-n, .w.art-p')) s.classList.remove('art-m', 'art-f', 'art-n', 'art-p');
+    if (this.settings.artColors === false) return;
+    const langs = this.langOpts().langs;
+    if (!langs.includes('de') && this.langMode() !== 'de') return;
+    const list = Array.from(spans);
+    const AR = { der: 'm', die: 'f', das: 'n', dem: 'm', den: 'm', des: 'm', ein: 'm', eine: 'f', einen: 'm', einem: 'm', einer: 'f', eines: 'm' };
+    const sz = Sozluk.ready('de') ? Sozluk.map('de') : null;
+    if (!sz && !this._szReq) { this._szReq = true; Sozluk.load('de').then(() => this.redecorateAll()).catch(() => {}); }
+    for (let i = 0; i < list.length - 1; i++) {
+      const a = list[i].textContent.replace(/[^\p{L}]/gu, '');
+      const art = AR[a.toLowerCase()]; if (!art) continue;
+      // artikelden sonra (araya en çok 2 sıfat girebilir) büyük harfle başlayan isim
+      let j = i + 1, noun = null;
+      for (; j < Math.min(list.length, i + 4); j++) { const t = list[j].textContent; if (/^\p{Lu}/u.test(t) && /\p{Ll}/u.test(t)) { noun = list[j]; break; } if (!/^\p{Ll}+[\p{L}]*[,]?$/u.test(t)) break; }
+      if (!noun) continue;
+      const nw = noun.textContent.replace(/[^\p{L}]/gu, '');
+      let g = '';
+      if (sz) { const e = sz.m.get(nw) || sz.m.get(nw.replace(/(en|n|e|es|s|er)$/, '')); if (e && e.g && e.g !== 'p') g = e.g; }
+      const al = a.toLowerCase();
+      if (!g) {
+        if (al === 'das' || al === 'ein' && false) g = 'n';
+        else if (al === 'der' && /^(der)$/.test(al)) g = 'm';
+        else if (al === 'die') g = 'f';
+        else continue;   // ein/den/dem gibi belirsiz: sözlük yoksa renk verme
+      }
+      // artikel cinsiyetle uyuşmuyorsa (ör. "die" çoğul, "der" -e hâli) yalnız ismi renklendir
+      const artOk = (al === 'der' && g === 'm') || (al === 'die' && g === 'f') || (al === 'das' && g === 'n');
+      if (artOk) list[i].classList.add('art-' + g);
+      noun.classList.add('art-' + g);
+    }
   },
   redecorateAll() { for (const el of this.book.cache.values()) el._ready.then(() => this.decorate(el)); },
   onPageChange() {
@@ -771,6 +807,55 @@ const App = {
     if (this.reader.state !== 'stopped') { const g = this.reader.lastG; this.reader.start(g ?? 0, this.reader.endG, { keepLimit: true }); }
   },
   /* ======================= çok dilli okuma ======================= */
+  /* ---------- dokun–çevir ---------- */
+  async popTranslate(info, pop) {
+    const box = $('#popTr', pop); if (!box) return;
+    let lang;
+    try { lang = this.langMarkAt(info.g0) || (this.langMode() !== 'auto' ? this.langMode() : await this.reader_langOf(info.g0)); } catch { lang = 'tr'; }
+    if (lang !== 'de' && lang !== 'en') return;
+    if (!pop.classList.contains('open') && !pop.isConnected) return;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const rg = info.range ? { a: info.g0, b: info.g1 } : await this.segmentRange(info.g0);
+    const arr = (await this.doc.words(this.doc.pageOf(rg.a))).filter((w) => w.g >= rg.a && w.g <= rg.b);
+    const sentence = arr.map((w) => w.t).join(' ');
+    const srcText = info.range ? info.text : sentence;
+    const langName = lang === 'de' ? 'Almanca' : 'İngilizce';
+    box.classList.remove('hidden');
+    let wordHtml = '';
+    let entry = null;
+    if (!info.range) {
+      const all = await this.doc.words(this.doc.pageOf(info.g0));
+      const i = all.findIndex((w) => w.g === info.g0);
+      const prev = i > 0 ? all[i - 1].t : '';
+      entry = await Sozluk.lookup(info.text, lang, prev);
+      if (entry) {
+        const v = { w: entry.w, lang, g: entry.g, guess: entry.guess };
+        const inBook = Kelime.has(entry.w, lang);
+        wordHtml = `<div class="ptr-word">${Kelime.wordHtml(v)}<button class="ptr-btn" data-t="say" title="Dinle">🔊</button><button class="ptr-btn ptr-add ${inBook ? 'done' : ''}" data-t="add">${inBook ? '✓ Defterde' : '＋ Kelime defterine'}</button></div>
+          <div class="ptr-mean">${entry.t.length ? esc(entry.t.slice(0, 4).join('; ')) : '<i>Sözlükte bulunamadı</i>'}</div>`;
+      }
+    }
+    const canApi = Ceviri.supported();
+    box.innerHTML = `<div class="ptr-lbl">${langName} → Türkçe</div>${wordHtml}
+      <div class="ptr-sent"><button class="ptr-btn" data-t="sent">${canApi ? (info.range ? 'Seçimi çevir' : 'Cümleyi çevir') : (info.range ? 'Seçimi çevir (internet)' : 'Cümleyi çevir (internet)')}</button><div class="ptr-out" id="ptrOut"></div></div>`;
+    box.onclick = async (ev) => {
+      ev.stopPropagation();
+      const b = ev.target.closest('.ptr-btn'); if (!b) return;
+      if (b.dataset.t === 'say') this.reader.speakSample((entry && lang === 'de' && entry.g && /^\p{Lu}/u.test(entry.w) ? Sozluk.ART[entry.g] + ' ' : '') + (entry ? entry.w : info.text), lang);
+      else if (b.dataset.t === 'add') {
+        if (b.classList.contains('done')) { Kelime.open('liste'); this.closePopover(); return; }
+        await Kelime.add({ w: entry.w, lang, g: lang === 'de' && /^\p{Lu}/u.test(entry.w) ? entry.g : '', guess: entry.guess, t: entry.t.slice(0, 3).join('; '), ex: sentence.length < 160 ? sentence : '', docId: this.meta && this.meta.id });
+        b.classList.add('done'); b.textContent = '✓ Defterde';
+        this.toast(`"${entry.w}" kelime defterine eklendi.`);
+      } else if (b.dataset.t === 'sent') {
+        const out = $('#ptrOut', box);
+        if (!canApi) { window.open(Ceviri.webLink(srcText, lang), '_blank', 'noopener'); return; }
+        out.textContent = 'Çevriliyor…';
+        try { out.textContent = await Ceviri.translate(srcText, lang, (m) => { out.textContent = m; }); }
+        catch (e) { out.innerHTML = 'Bu tarayıcıda cihazda çeviri yok. '; const a = document.createElement('a'); a.href = Ceviri.webLink(srcText, lang); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Google Çeviri\'de aç'; out.appendChild(a); }
+      }
+    };
+  },
   async reader_langOf(g) {
     try { const rg = await this.segmentRange(g); const arr = (await this.doc.words(this.doc.pageOf(g))).filter((w) => w.g >= rg.a && w.g <= rg.b); return LangSeg.split(arr, this.langOpts())[0].lang; } catch { return 'tr'; }
   },
@@ -858,7 +943,7 @@ const App = {
     $('#docLangAuto').classList.toggle('on', !(this.meta && this.meta.langs));
     $('#docLangRow').classList.toggle('dim', m !== 'auto');
     $$('#fvChips button').forEach((b) => b.classList.toggle('on', b.dataset.v === (this.settings.foreignVoice || 'piper')));
-    const pp = this.reader.piper, st = (l) => pp.voices[l] ? '✓ hazır' : pp.loading[l] ? (pp.msg || 'yükleniyor…') : pp.failed[l] ? '✗ açılamadı (cihaz sesi kullanılır)' : 'ilk kullanımda bir kez iner (~18 MB)';
+    const pp = this.reader.piper, st = (l) => pp.voices[l] ? '✓ hazır' : pp.loading[l] ? (pp.msg || 'yükleniyor…') : pp.failed[l] ? '✗ açılamadı (cihaz sesi kullanılır)' : 'ilk kullanımda bir kez iner (~13 MB)';
     $('#piperSt').innerHTML = this.settings.foreignVoice === 'web' ? 'Cihazın kendi Almanca/İngilizce sesi kullanılır.' : `<b>Deutsch</b> (Thorsten): ${st('de')}<br><b>English</b> (LJ): ${st('en')}`;
     $('#langHint').textContent = m === 'auto' ? 'Türkçe kısımlar Ahenk, Almanca ve İngilizce kısımlar kendi sesiyle okunur. Yanlış dilde okunan yere dokunup düzeltebilirsin.' : 'Bütün defter bu dilde okunur.';
     this.updateLangBtn();
@@ -963,15 +1048,20 @@ const App = {
     else items.push(['note', info.range ? 'Seçime not ekle' : 'Not ekle', 'i-note']);
     if (info.range) items.push(['copy', 'Kopyala', 'i-copy']);
     pop.innerHTML = `<div class="ptitle"></div>${note && note.text ? '<div class="pnote"></div>' : ''}
+      <div class="pop-tr hidden" id="popTr"></div>
       <div class="pop-play"><button data-a="play" class="pp-play"><svg class="i"><use href="#i-play"/></svg>${info.range ? 'Seçimi oku' : 'Buradan oku'}</button><button data-a="stop" class="pp-stop" ${reading ? '' : 'disabled'}><svg class="i"><use href="#i-stop"/></svg>Durdur</button></div>
       ${info.range ? '' : `<div class="pop-lbl">Süre</div><div class="pop-chips">${durs.map(([v, t]) => `<button data-a="dur" data-v="${v}" class="${v === this.popDur ? 'on' : ''}">${t}</button>`).join('')}</div>`}
+      <details class="pop-more" ${this._popMoreOpen ? 'open' : ''}><summary>Okuma ayarları ve dil</summary>
       <div class="pop-lbl">Okuma hızı</div><div class="pop-chips">${rates.map((r) => `<button data-a="rate" data-v="${r}" class="${Math.abs(r - this.settings.rate) < 0.01 ? 'on' : ''}">${r}×</button>`).join('')}</div>
       <div class="pop-lbl">Cümle arası bekleme</div><div class="pop-chips">${gaps.map(([v, t]) => `<button data-a="gap" data-v="${v}" class="${Math.abs(v - (this.settings.sentGap ?? 0.1)) < 0.01 ? 'on' : ''}">${t}</button>`).join('')}</div>
       <div class="pop-lbl">Virgül sonrası bekleme</div><div class="pop-chips">${cgaps.map(([v, t]) => `<button data-a="cgap" data-v="${v}" class="${Math.abs(v - (this.settings.commaGap ?? 0.04)) < 0.01 ? 'on' : ''}">${t}</button>`).join('')}</div>
       <div class="pop-lbl">${info.range ? 'Seçimin dili' : 'Bu kısmın dili'} <span class="pop-lang-now"></span></div><div class="pop-chips">${[['auto', 'Oto'], ['tr', 'Türkçe'], ['de', 'Deutsch'], ['en', 'English']].map(([v, t]) => `<button data-a="lmark" data-v="${v}" class="${(this.langMarkAt(info.g0) || 'auto') === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+      </details>
       <div class="pop-sep"></div>` +
       items.map(([a, t, i]) => `<button data-a="${a}"><svg class="i"><use href="#${i}"/></svg>${t}</button>`).join('');
     $('.ptitle', pop).textContent = '“' + short + '”';
+    $('.pop-more', pop).ontoggle = (e) => { this._popMoreOpen = e.target.open; };
+    this.popTranslate(info, pop);
     if (note && note.text) $('.pnote', pop).textContent = note.text;
     pop.onclick = async (ev) => {
       const b = ev.target.closest('button'); if (!b || b.disabled) return;

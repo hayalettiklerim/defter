@@ -94,7 +94,7 @@
           <input type="file" id="fileInput" multiple accept=".txt,.md,.text,.pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
         </label>
         <button id="btnWrite" class="btn"><svg class="i"><use href="#i-pen"/></svg>Kendi defterini yaz</button>
-        <button id="btnOcr" class="btn"><svg class="i"><use href="#i-camera"/></svg>Fotoğraftan metin</button>
+        <button id="btnOcr" class="btn"><svg class="i"><use href="#i-camera"/></svg>Fotoğraf → Metin / PDF</button>
         <button id="btnSample" class="btn">Örnek defter</button>
         <button id="btnInstall" class="btn install-btn hidden"><svg class="i"><use href="#i-phone"/></svg>Telefona yükle</button>
         <input id="libSearch" class="search-input" type="search" placeholder="Kitaplıkta ara…">
@@ -415,6 +415,7 @@
 <script src="js/editor.js"></script>
 <script src="js/app.js"></script>
 <script src="js/yukle.js"></script>
+<script src="js/tarayici.js"></script>
 <script src="js/ocr.js"></script>
 <script src="js/kelime.js"></script>
 <section id="vocabView" aria-label="Kelime defterim">
@@ -439,9 +440,9 @@
 </div>
 <div id="ocrModal" class="modal">
   <div class="modal-card wide ocr-card">
-    <div class="ocr-head"><h3>📷 Fotoğraftan metin</h3><button id="ocrX" class="icon-btn" title="Kapat">✕</button></div>
+    <div class="ocr-head"><h3 id="ocrHeadT">📷 Fotoğraftan metin ve PDF</h3><button id="ocrX" class="icon-btn" title="Kapat">✕</button></div>
     <section id="ocrStep1" class="ocr-step">
-      <p class="hint">Kitap ya da defter sayfasının fotoğrafını çek; Yaprak yazıyı okuyup deftere çevirir ve Ahenk'le sesli okur. İnternet gerekmez, fotoğraflar cihazından çıkmaz.</p>
+      <p class="hint">Kitap, defter ya da belge sayfasının fotoğrafını çek. <b>✂ Kırp</b> ile istediğin kısmı seç (eğik çekimi düzeltir). Sonra <b>Metne çevir</b> (deftere ekler, sesli okur) ya da <b>PDF yap</b> (indir, gönder). İnternet gerekmez, fotoğraflar cihazından çıkmaz.</p>
       <div class="ocr-pick">
         <label class="btn primary"><svg class="i"><use href="#i-camera"/></svg>Kamerayla çek<input id="ocrCam" type="file" accept="image/*" capture="environment" hidden></label>
         <label class="btn">🖼 Galeriden seç<input id="ocrGal" type="file" accept="image/*" multiple hidden></label>
@@ -450,7 +451,23 @@
       <div class="ocr-tips"><b>İpucu:</b> Sayfayı düz tut, gölge düşürme, yazı ekranı doldursun. Yan çekilmiş fotoğrafı <b>⟳</b> ile çevir.</div>
       <div class="row"><label>Dil</label><select id="ocrLang"><option value="tur">Türkçe</option><option value="tur+eng">Türkçe + İngilizce</option><option value="eng">İngilizce</option></select></div>
       <div class="row"><label>Fotoğrafı da deftere koy</label><label class="switch"><input id="ocrKeepImg" type="checkbox"><span></span></label></div>
-      <div class="modal-actions"><span class="spacer"></span><button id="ocrGo" class="btn primary" disabled>Metne çevir</button></div>
+      <div class="modal-actions"><span class="spacer"></span><button id="ocrPdf" class="btn" disabled>📄 PDF yap</button><button id="ocrGo" class="btn primary" disabled>🔤 Metne çevir</button></div>
+    </section>
+    <section id="ocrStep4" class="ocr-step">
+      <div class="row pdf-row"><label>PDF'in adı</label><input id="pdfName" class="ocr-title"></div>
+      <div class="pop-lbl">Görünüm</div>
+      <div class="chips" id="pdfFilter"><button data-v="belge" class="on">📄 Belge (net, beyaz kâğıt)</button><button data-v="renk">🎨 Renkli tarama</button><button data-v="gri">⚫ Gri</button><button data-v="sb">◼ Siyah-beyaz</button><button data-v="renk0">🖼 Orijinal</button></div>
+      <div class="pdf-prev" id="pdfPrev"></div>
+      <div class="row"><label>Sayfa boyutu</label><div class="seg" id="pdfSize"><button data-v="a4" class="on">A4</button><button data-v="foto">Fotoğraf boyutu</button></div></div>
+      <div class="row"><label>Kenar boşluğu</label><label class="switch"><input id="pdfMargin" type="checkbox" checked><span></span></label></div>
+      <div class="row"><label>Kalite</label><div class="seg" id="pdfQ"><button data-v="kucuk">Küçük dosya</button><button data-v="normal" class="on">Normal</button><button data-v="yuksek">Yüksek</button></div></div>
+      <div class="pdf-info" id="pdfInfo"></div>
+      <div class="modal-actions pdf-acts">
+        <button id="pdfBack" class="btn">← Fotoğraflar</button><span class="spacer"></span>
+        <button id="pdfLib" class="btn" title="Yaprak kitaplığına ekle, defter gibi oku">📚 Kitaplığa ekle</button>
+        <button id="pdfDl" class="btn">⬇ İndir</button>
+        <button id="pdfShare" class="btn primary">📤 Gönder</button>
+      </div>
     </section>
     <section id="ocrStep2" class="ocr-step">
       <div class="ocr-prog"><div class="ocr-prog-t" id="ocrProgT">Hazırlanıyor…</div><div class="bar"><i id="ocrProgB"></i></div></div>
@@ -470,6 +487,12 @@
       </div>
     </section>
   </div>
+</div>
+<div id="cropModal" class="crop-modal">
+  <div class="crop-top"><button id="cropCancel" class="btn">Vazgeç</button><b id="cropTitle">Fotoğrafı kırp</b><button id="cropOk" class="btn primary">✓ Tamam</button></div>
+  <div class="crop-stage" id="cropStage"><canvas id="cropCanvas"></canvas><div id="cropBusy" class="crop-busy hidden">Hazırlanıyor…</div></div>
+  <div class="crop-bar"><button id="cropRotL" class="btn">⟲</button><button id="cropAuto" class="btn">✨ Kenarları bul</button><button id="cropAll" class="btn">⬜ Tümü</button><button id="cropRotR" class="btn">⟳</button></div>
+  <div class="crop-hint">Köşeleri sürükle; kenar ortasındaki noktalar iki köşeyi birlikte taşır. Eğik çekilen sayfa düz hâle getirilir.</div>
 </div>
 <div id="installModal" class="modal" role="dialog" aria-modal="true">
   <div class="modal-card install-card">

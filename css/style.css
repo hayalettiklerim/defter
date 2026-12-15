@@ -989,3 +989,34 @@ body[data-theme="atolye"] #vocabView { background: #213a2c; }
 .popover .ptr-btn[data-t="say"] { padding: 4px 8px; }
 .popover .ptr-add.done { background: rgba(31,154,80,.15); border-color: rgba(31,154,80,.5); }
 .popover .ptr-word { flex-wrap: wrap; row-gap: 6px; }
+
+/* ---------- kırpma ve PDF ---------- */
+.ocr-th { position: relative; cursor: pointer; }
+.ocr-cropped { position: absolute; left: 6px; bottom: 6px; background: rgba(31,154,80,.92); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 8px; }
+.crop-modal { position: fixed; inset: 0; z-index: 120; background: #111; color: #fff; display: none; flex-direction: column; }
+.crop-modal.open { display: flex; }
+.crop-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); }
+.crop-top b { font-size: 16px; }
+.crop-stage { flex: 1; position: relative; min-height: 0; touch-action: none; }
+.crop-stage canvas { position: absolute; inset: 0; touch-action: none; }
+.crop-busy { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px; background: rgba(0,0,0,.4); }
+.crop-bar { display: flex; justify-content: center; gap: 8px; padding: 10px; flex-wrap: wrap; }
+.crop-bar .btn, .crop-top .btn { background: #2b2b2b; color: #fff; border-color: #444; }
+.crop-top .btn.primary { background: #1f9a50; border-color: #1f9a50; }
+.crop-hint { text-align: center; font-size: 12.5px; opacity: .7; padding: 0 12px max(12px, env(safe-area-inset-bottom)); }
+.pdf-prev { display: flex; gap: 10px; overflow-x: auto; padding: 10px 2px 12px; margin: 4px 0 8px; }
+.pdf-pg { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); }
+.pdf-pg-in { width: 110px; height: 150px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.25); display: grid; place-items: center; overflow: hidden; border-radius: 2px; }
+.pdf-pg.a4 .pdf-pg-in { padding: 6px; }
+.pdf-pg-in img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.pdf-pg-in span { color: #999; }
+.pdf-info { font-size: 13px; color: var(--muted); margin: 6px 0; min-height: 1.2em; }
+#pdfFilter { margin-bottom: 4px; }
+.pdf-row { flex-direction: column; align-items: stretch !important; gap: 6px; }
+.pdf-row > label { flex: none; }
+@media (max-width: 560px) {
+  .pdf-acts { flex-wrap: wrap; }
+  .pdf-acts .btn { flex: 1 1 auto; justify-content: center; }
+  .pdf-acts .spacer { display: none; }
+  .pdf-pg-in { width: 90px; height: 124px; }
+}

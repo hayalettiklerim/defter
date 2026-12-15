@@ -49,9 +49,9 @@ const OCR = (() => {
 
   /* ---------- fotoğrafı hazırla: döndür, boyutla, gri + kontrast ---------- */
   async function prepare(it) {
-    let bmp;
-    try { bmp = await createImageBitmap(it.file, { imageOrientation: 'from-image' }); }
-    catch { bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = it.url; }); }
+    // kırpılmış / döndürülmüş fotoğraf (Tarayici), sonra OCR için gri + kontrast
+    const bmp = await Tarayici.process(it, { maxSide: 2600, filter: 'belge' });   // gölge giderilmiş, net
+    it = { ...it, rot: 0 };   // döndürme Tarayici'de yapıldı
     const w0 = bmp.width, h0 = bmp.height;
     const long = Math.max(w0, h0);
     const k = long > 2600 ? 2600 / long : long < 1300 ? Math.min(2, 1300 / long) : 1;
@@ -146,22 +146,75 @@ const OCR = (() => {
   }
 
   /* ---------- arayüz ---------- */
-  function step(n) { [1, 2, 3].forEach((i) => $o('#ocrStep' + i).classList.toggle('on', i === n)); }
+  function step(n) { [1, 2, 3, 4].forEach((i) => $o('#ocrStep' + i).classList.toggle('on', i === n)); if (n !== 4) $o('#ocrHeadT').textContent = '📷 Fotoğraftan metin ve PDF'; }
   function renderList() {
     const box = $o('#ocrList');
-    $o('#ocrGo').disabled = !items.length;
+    $o('#ocrGo').disabled = !items.length; $o('#ocrPdf').disabled = !items.length;
     if (!items.length) { box.innerHTML = '<div class="ocr-empty">Henüz fotoğraf yok. Birden çok sayfa ekleyebilirsin; sırayla deftere girer.</div>'; return; }
     box.innerHTML = items.map((it, i) => `<div class="ocr-item" data-i="${i}">
-      <div class="ocr-th"><img src="${it.url}" style="transform:rotate(${it.rot}deg)" alt=""></div>
+      <div class="ocr-th" data-a="crop" title="Kırp">${it.thumb ? `<img src="${it.thumb}" alt="">` : `<img src="${it.url}" style="transform:rotate(${it.rot}deg)" alt="">`}${it.crop ? '<span class="ocr-cropped">✂ kırpıldı</span>' : ''}</div>
       <div class="ocr-it-b"><b>Sayfa ${i + 1}</b>
-        <div class="ocr-it-a"><button data-a="rot" title="Sağa çevir">⟳</button><button data-a="up" title="Yukarı" ${i ? '' : 'disabled'}>↑</button><button data-a="down" title="Aşağı" ${i < items.length - 1 ? '' : 'disabled'}>↓</button><button data-a="del" class="danger" title="Çıkar">✕</button></div></div></div>`).join('');
+        <div class="ocr-it-a"><button data-a="crop" title="Kırp / istediğin yeri seç">✂</button><button data-a="rot" title="Sağa çevir">⟳</button><button data-a="up" title="Yukarı" ${i ? '' : 'disabled'}>↑</button><button data-a="down" title="Aşağı" ${i < items.length - 1 ? '' : 'disabled'}>↓</button><button data-a="del" class="danger" title="Çıkar">✕</button></div></div></div>`).join('');
   }
   function addFiles(files) {
     for (const f of files) {
       if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic|bmp|gif)$/i.test(f.name)) continue;
-      items.push({ id: Math.random().toString(36).slice(2), file: f, url: URL.createObjectURL(f), rot: 0 });
+      const it = { id: Math.random().toString(36).slice(2), file: f, url: URL.createObjectURL(f), rot: 0 };
+      items.push(it);
+      autoCrop(it);
     }
     renderList();
+  }
+  // sayfanın kenarlarını kendisi bulmayı dene (açık renkli kâğıt); bulursa kırpar, kullanıcı ✂ ile düzeltebilir
+  async function autoCrop(it) {
+    try {
+      const base = await Tarayici.oriented(it, 900);
+      const q = Tarayici.autoQuad(base);
+      if (q) {
+        const area = Math.abs((q[0][0] * q[1][1] - q[1][0] * q[0][1]) + (q[1][0] * q[2][1] - q[2][0] * q[1][1]) + (q[2][0] * q[3][1] - q[3][0] * q[2][1]) + (q[3][0] * q[0][1] - q[0][0] * q[3][1])) / 2;
+        if (area > 0.25 && area < 0.93) it.crop = q;
+      }
+      it.thumb = await Tarayici.thumb(it);
+      renderList();
+    } catch {}
+  }
+  async function refreshThumb(it) { it.thumb = null; renderList(); try { it.thumb = await Tarayici.thumb(it); } catch {} renderList(); }
+  /* ---------- PDF ---------- */
+  let pdfOpt = { filter: 'belge', size: 'a4', margin: true, quality: 'normal' }, pdfBlob = null, pdfKey = '';
+  const pdfName = () => (($o('#pdfName').value || 'Belge').trim().replace(/[\\/:*?"<>|#&']+/g, ' ').replace(/\s+/g, ' ').trim() || 'Belge');
+  function openPdf() {
+    if (!items.length) return;
+    step(4); $o('#ocrHeadT').textContent = '📄 Fotoğraflardan PDF';
+    if (!$o('#pdfName').value) $o('#pdfName').value = 'Belge ' + new Date().toLocaleDateString('tr-TR').replace(/\./g, '-');
+    syncPdfUI(); pdfPreview();
+  }
+  function syncPdfUI() {
+    $o('#pdfFilter').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === pdfOpt.filter));
+    $o('#pdfSize').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === pdfOpt.size));
+    $o('#pdfQ').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === pdfOpt.quality));
+    $o('#pdfMargin').checked = pdfOpt.margin;
+    $o('#pdfInfo').textContent = `${items.length} sayfa`;
+  }
+  let prevTok = 0;
+  async function pdfPreview() {
+    const tok = ++prevTok, box = $o('#pdfPrev');
+    box.innerHTML = items.map((it, i) => `<div class="pdf-pg ${pdfOpt.size === 'a4' ? 'a4' : ''}"><div class="pdf-pg-in" id="pp${i}"><span>…</span></div><i>${i + 1}</i></div>`).join('');
+    for (let i = 0; i < items.length; i++) {
+      if (tok !== prevTok) return;
+      try { const u = await Tarayici.thumb(items[i], pdfOpt.filter); if (tok !== prevTok) return; const el = $o('#pp' + i); if (el) el.innerHTML = `<img src="${u}" alt="">`; } catch {}
+    }
+  }
+  async function buildPdf() {
+    const key = JSON.stringify([pdfOpt, items.map((it) => [it.id, it.rot, it.crop])]);
+    if (pdfBlob && key === pdfKey) return pdfBlob;
+    const info = $o('#pdfInfo'), acts = $o('#ocrStep4').querySelectorAll('.pdf-acts button');
+    acts.forEach((b) => (b.disabled = true));
+    try {
+      pdfBlob = await Tarayici.makePdf(items, { ...pdfOpt, title: pdfName() }, (i, n) => { info.textContent = `PDF hazırlanıyor… sayfa ${i + 1} / ${n}`; });
+      pdfKey = key;
+      info.textContent = `${items.length} sayfa · ${(pdfBlob.size / 1048576).toFixed(pdfBlob.size > 1048576 * 10 ? 0 : 1)} MB`;
+      return pdfBlob;
+    } finally { acts.forEach((b) => (b.disabled = false)); }
   }
   function open(o = {}) {
     opts = { ...o };
@@ -199,7 +252,7 @@ const OCR = (() => {
         if (cancel) return;
         // yazı çok bozuk çıktıysa fotoğraf yan ya da ters çekilmiş olabilir: diğer yönleri dene, en iyisini al
         let q = quality(data);
-        if (q < 0.6) {
+        if (q < 0.6 && !items[i].crop) {
           const r0 = items[i].rot; let bestRot = r0;
           for (const add of [90, 270, 180]) {
             if (cancel) return;
@@ -210,15 +263,14 @@ const OCR = (() => {
             if (q2 > q + 0.1) { q = q2; data = r2; bestRot = items[i].rot; }
             if (q > 0.8) break;
           }
+          if (items[i].rot !== bestRot || bestRot !== r0) items[i].thumb = null;
           items[i].rot = bestRot;   // en iyi yön fotoğraf listesinde de kalır
           renderList();
         }
         let ph = toHtml(data);
         if (!ph.trim()) ph = '<p><i>(Bu sayfada yazı bulunamadı.)</i></p>';
         if (keepImg) {
-          const small = document.createElement('canvas'); const s2 = Math.min(1, 1100 / Math.max(c.width, c.height));
-          small.width = Math.round(c.width * s2); small.height = Math.round(c.height * s2);
-          small.getContext('2d').drawImage(await createImageBitmap(items[i].file, { imageOrientation: 'from-image' }).then((b) => { const t = document.createElement('canvas'); const r = ((items[i].rot % 360) + 360) % 360, side = r === 90 || r === 270; t.width = side ? b.height : b.width; t.height = side ? b.width : b.height; const tg = t.getContext('2d'); tg.translate(t.width / 2, t.height / 2); tg.rotate(r * Math.PI / 180); tg.drawImage(b, -b.width / 2, -b.height / 2); return t; }).catch(() => c), 0, 0, small.width, small.height);
+          const small = await Tarayici.process(items[i], { maxSide: 1100, filter: 'renk' });
           ph = `<figure class="img"><img src="${small.toDataURL('image/jpeg', 0.82)}" data-rot="0" style="width:70%" alt="Sayfa ${i + 1} fotoğrafı"></figure>\n` + ph;
         }
         html += (items.length > 1 ? (i ? '\n<hr class="ocr-sep" data-sayfa="' + (i + 1) + '">\n' : '') : '') + ph;
@@ -286,9 +338,10 @@ const OCR = (() => {
     const onPick = (e) => { addFiles([...e.target.files]); e.target.value = ''; };
     $o('#ocrCam').onchange = onPick; $o('#ocrGal').onchange = onPick;
     $o('#ocrList').addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-a]'); if (!b) return;
+      const b = e.target.closest('[data-a]'); if (!b) return;
       const i = +b.closest('.ocr-item').dataset.i, a = b.dataset.a;
-      if (a === 'rot') items[i].rot = (items[i].rot + 90) % 360;
+      if (a === 'crop') { Tarayici.openCrop(items[i], () => refreshThumb(items[i])); return; }
+      if (a === 'rot') { items[i].rot = (items[i].rot + 90) % 360; items[i].crop = null; refreshThumb(items[i]); return; }
       else if (a === 'up' && i > 0) [items[i - 1], items[i]] = [items[i], items[i - 1]];
       else if (a === 'down' && i < items.length - 1) [items[i + 1], items[i]] = [items[i], items[i + 1]];
       else if (a === 'del') { URL.revokeObjectURL(items[i].url); items.splice(i, 1); }
@@ -299,6 +352,21 @@ const OCR = (() => {
     card.addEventListener('dragleave', () => card.classList.remove('drag'));
     card.addEventListener('drop', (e) => { card.classList.remove('drag'); if (!$o('#ocrStep1').classList.contains('on')) return; e.preventDefault(); e.stopPropagation(); addFiles([...e.dataTransfer.files]); });
     $o('#ocrGo').onclick = run;
+    $o('#ocrPdf').onclick = openPdf;
+    $o('#pdfBack').onclick = () => step(1);
+    $o('#pdfFilter').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pdfOpt.filter = b.dataset.v; syncPdfUI(); pdfPreview(); });
+    $o('#pdfSize').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pdfOpt.size = b.dataset.v; syncPdfUI(); pdfPreview(); });
+    $o('#pdfQ').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pdfOpt.quality = b.dataset.v; syncPdfUI(); });
+    $o('#pdfMargin').onchange = (e) => { pdfOpt.margin = e.target.checked; };
+    $o('#pdfDl').onclick = async () => { const bl = await buildPdf(); Tarayici.download(bl, pdfName() + '.pdf'); App.toast('PDF indirildi: ' + pdfName() + '.pdf'); };
+    $o('#pdfShare').onclick = async () => {
+      const bl = await buildPdf(); const r = await Tarayici.share(bl, pdfName() + '.pdf', pdfName());
+      if (r === 'downloaded') App.toast('Bu tarayıcı doğrudan göndermeyi desteklemiyor; PDF indirildi, oradan gönderebilirsin.', 6000);
+    };
+    $o('#pdfLib').onclick = async () => {
+      const bl = await buildPdf(); const f = new File([bl], pdfName() + '.pdf', { type: 'application/pdf' });
+      close(); await App.importFiles([f]);
+    };
     $o('#ocrStop').onclick = () => { cancel = true; if (worker) { worker.terminate().catch(() => {}); worker = null; workerLangs = ''; } step(1); };
     $o('#ocrBack').onclick = () => { stopSpeak(); step(1); };
     $o('#ocrSave').onclick = save;

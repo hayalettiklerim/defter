@@ -4,8 +4,8 @@ if (typeof window === 'undefined') {
     // ---- Yaprak: uygulama olarak yükleme + çevrimdışı önbellek ----
     // YAPRAK-SURUM-BASLA (araclar/paketle.py günceller)
     const YAPRAK_BIG = "yaprak-buyuk-8d484e7920";
-    const YAPRAK_CACHE = "yaprak-7ff7919aff";
-    const YAPRAK_SHELL = ["./", "index.html", "manifest.webmanifest", "coi-serviceworker.js", "css/fonts.css", "css/style.css", "js/app.js", "js/audiobook.js", "js/book.js", "js/db.js", "js/dil-veri.js", "js/docs.js", "js/editor.js", "js/exe-stub.js", "js/export-assets.js", "js/export.js", "js/flipbook-runtime.js", "js/importers.js", "js/kelime.js", "js/ocr.js", "js/paginate.js", "js/shared.js", "js/tts.js", "js/yukle.js", "ikonlar/apple-touch-icon.png", "ikonlar/ikon-192.png", "ikonlar/ikon-512.png", "ikonlar/ikon-maskable-512.png", "ikonlar/ikon.svg", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/mammoth.browser.min.js", "lib/lame.min.js", "lib/mp4-muxer.min.js", "lib/webm-muxer.min.js"];
+    const YAPRAK_CACHE = "yaprak-65d87116b7";
+    const YAPRAK_SHELL = ["./", "index.html", "manifest.webmanifest", "coi-serviceworker.js", "css/fonts.css", "css/style.css", "js/app.js", "js/audiobook.js", "js/book.js", "js/db.js", "js/dil-veri.js", "js/docs.js", "js/editor.js", "js/exe-stub.js", "js/export-assets.js", "js/export.js", "js/flipbook-runtime.js", "js/importers.js", "js/kelime.js", "js/ocr.js", "js/paginate.js", "js/shared.js", "js/tarayici.js", "js/tts.js", "js/yukle.js", "ikonlar/apple-touch-icon.png", "ikonlar/ikon-192.png", "ikonlar/ikon-512.png", "ikonlar/ikon-maskable-512.png", "ikonlar/ikon.svg", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/mammoth.browser.min.js", "lib/lame.min.js", "lib/mp4-muxer.min.js", "lib/webm-muxer.min.js"];
     // YAPRAK-SURUM-BITIR
     const BIG = /\/(models|lib|ahenk|ikonlar)\/|fonts\.css$/;
     self.addEventListener("install", (event) => {
